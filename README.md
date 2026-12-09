@@ -2,10 +2,10 @@
 
 [![Tests](https://github.com/damvyn/scribe/actions/workflows/ci.yml/badge.svg)](https://github.com/damvyn/scribe/actions/workflows/ci.yml)
 [![Security](https://github.com/damvyn/scribe/actions/workflows/security.yml/badge.svg)](https://github.com/damvyn/scribe/actions/workflows/security.yml)
-[![Build](https://github.com/damvyn/scribe/actions/workflows/release.yml/badge.svg)](https://github.com/damvyn/scribe/actions/workflows/release.yml)
+[![Release APK](https://github.com/damvyn/scribe/actions/workflows/release.yml/badge.svg)](https://github.com/damvyn/scribe/actions/workflows/release.yml)
 
 An Android app that turns photos of documents (from the camera or the photo gallery) into a single PDF.
- 
+
 [⏬ Download the latest APK from here](https://github.com/damvyn/scribe/releases/latest)
 
 ## Features
