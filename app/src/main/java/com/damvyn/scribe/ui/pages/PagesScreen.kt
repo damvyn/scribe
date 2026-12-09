@@ -30,6 +30,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -270,7 +271,13 @@ private fun PageTile(
 /** Adds pages from the camera or the gallery; fixed above Create PDF. */
 @Composable
 private fun AddButton(icon: Int, label: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    OutlinedButton(onClick = onClick, shape = CircleShape, contentPadding = PaddingValues(vertical = 12.dp), modifier = modifier) {
+    // Light theme: the default outline (outlineVariant) almost disappears on the light background.
+    val border = if (com.damvyn.scribe.ui.theme.isLightTheme()) {
+        BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+    } else {
+        ButtonDefaults.outlinedButtonBorder(enabled = true)
+    }
+    OutlinedButton(onClick = onClick, shape = CircleShape, border = border, contentPadding = PaddingValues(vertical = 12.dp), modifier = modifier) {
         Icon(painterResource(icon), null, Modifier.size(20.dp))
         Spacer(Modifier.size(8.dp))
         Text(stringResource(label))
