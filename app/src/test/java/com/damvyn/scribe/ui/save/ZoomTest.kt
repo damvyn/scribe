@@ -50,12 +50,4 @@ class ZoomTest {
         // Fingers moving down 50 px drag the page down with them.
         assertEquals(650, scrollOffsetAfterZoom(2f, y = 300f, itemTop = -200f, panY = 50f))
     }
-
-    @Test
-    fun buttonsActOnThePageTakingMostOfTheView() {
-        // View 0..1000: page 1 shows 0..300, page 2 shows 300..1000.
-        assertEquals(2, mostVisible(listOf(Triple(1, -900, 1200), Triple(2, 300, 1200)), 0, 1000))
-        assertEquals(1, mostVisible(listOf(Triple(1, -300, 1200), Triple(2, 900, 1200)), 0, 1000))
-        assertEquals(null, mostVisible(emptyList(), 0, 1000))
-    }
 }

@@ -48,10 +48,3 @@ data class Zoom(val scale: Float = 1f, val x: Float = 0f) {
  */
 fun scrollOffsetAfterZoom(factor: Float, y: Float, itemTop: Float, panY: Float = 0f): Int =
     ((y - itemTop) * factor - y - panY).roundToInt()
-
-/**
- * Which page the page buttons act on: the one taking up the most of the view. [items] are
- * (index, top, height) of the visible pages; the view runs from [viewStart] to [viewEnd].
- */
-fun mostVisible(items: List<Triple<Int, Int, Int>>, viewStart: Int, viewEnd: Int): Int? =
-    items.maxByOrNull { (_, top, height) -> minOf(viewEnd, top + height) - maxOf(viewStart, top) }?.first

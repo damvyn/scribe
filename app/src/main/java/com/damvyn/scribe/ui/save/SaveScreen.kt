@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -22,7 +23,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredWidth
-import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Arrangement
@@ -133,13 +134,9 @@ fun SaveScreen(
     }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = previewPage.coerceIn(0, maxOf(0, pages.size - 1)))
     // The page in the middle of the view: shown as "2 / 6" and remembered for coming back.
-    val currentPage by remember {
-        derivedStateOf {
-            val info = listState.layoutInfo
-            mostVisible(info.visibleItemsInfo.map { Triple(it.index, it.offset, it.size) }, info.viewportStartOffset, info.viewportEndOffset)
-                ?: listState.firstVisibleItemIndex
-        }
-    }
+    // The active page: the one the user tapped (page 1 at first). The counter, the outline and the
+    // Rotate / Edit edges buttons all follow it; scrolling doesn't change it.
+    var currentPage by rememberSaveable { mutableIntStateOf(previewPage.coerceIn(0, maxOf(0, pages.size - 1))) }
     LaunchedEffect(currentPage) { onPreviewPageChange(currentPage) }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -149,6 +146,7 @@ fun SaveScreen(
                 onOpenPage = onOpenPage,
                 onRotatePage = onRotatePage,
                 currentPage = currentPage,
+                onTapPage = { currentPage = it },
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
             SecondaryTabRow(
@@ -239,6 +237,7 @@ private fun DocumentPreview(
     onOpenPage: (Long) -> Unit,
     onRotatePage: (Long) -> Unit,
     currentPage: Int,
+    onTapPage: (Int) -> Unit,
     modifier: Modifier,
 ) {
     var zoom by remember { mutableStateOf(Zoom()) }
@@ -269,7 +268,14 @@ private fun DocumentPreview(
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(Unit) {
-                    detectTapGestures(onDoubleTap = { p -> zoomTo(current.toggle(p.x, w), p.y) })
+                    detectTapGestures(
+                        onTap = { p ->
+                            listState.layoutInfo.visibleItemsInfo
+                                .firstOrNull { p.y.toInt() in it.offset until it.offset + it.size }
+                                ?.let { onTapPage(it.index) }
+                        },
+                        onDoubleTap = { p -> zoomTo(current.toggle(p.x, w), p.y) },
+                    )
                 }
                 .pointerInput(Unit) {
                     // Seen before the list scrolls: two fingers zoom (and the list must not scroll);
@@ -302,6 +308,8 @@ private fun DocumentPreview(
                 Box(Modifier.fillMaxWidth().padding(bottom = gap), contentAlignment = Alignment.TopCenter) {
                     PageSheet(
                         page, index, pages.size, options, cache,
+                        // Outline the active page (only useful with several pages).
+                        active = pages.size > 1 && index == currentPage,
                         Modifier
                             .requiredWidth(with(density) { (w * zoom.scale).toDp() })
                             .offset { IntOffset(zoom.x.roundToInt(), 0) },
@@ -309,7 +317,7 @@ private fun DocumentPreview(
                 }
             }
         }
-        // Fixed controls over the preview. They act on the page that takes up most of the view.
+        // Fixed controls over the preview. They act on the active (tapped) page.
         val page = pages.getOrNull(currentPage)
         if (page != null) {
             Surface(
@@ -362,7 +370,7 @@ private class PreviewCache {
 
 /** One page: a white sheet in the chosen page size, the image placed by the PDF's own math. */
 @Composable
-private fun PageSheet(page: Page, index: Int, count: Int, options: PdfOptions, cache: PreviewCache, modifier: Modifier) {
+private fun PageSheet(page: Page, index: Int, count: Int, options: PdfOptions, cache: PreviewCache, active: Boolean, modifier: Modifier) {
     val context = LocalContext.current
     val exporter = remember { PdfExporter(context) }
     val key = cache.key(page, options)
@@ -393,6 +401,7 @@ private fun PageSheet(page: Page, index: Int, count: Int, options: PdfOptions, c
                 )
             }
         }
+        if (active) Box(Modifier.fillMaxSize().border(3.dp, MaterialTheme.colorScheme.primary))
         if (loading) CircularProgressIndicator(Modifier.size(28.dp))
     }
 }
