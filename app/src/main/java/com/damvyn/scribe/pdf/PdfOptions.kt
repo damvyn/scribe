@@ -77,11 +77,11 @@ fun maxImageSide(size: PageSize, dpi: Int): Int {
 /** Rough file size, shown as "About 1.2 MB" before saving. */
 fun estimateBytes(pageCount: Int, options: PdfOptions): Long {
     val perPage = when {
-        // More pixels than plain Original, but white paper compresses well (measured ~135 KB per text page at Balanced).
+        // More pixels than plain Original, and crisp text costs bytes: measured 1.1–1.9 MB per textbook page at Best.
         options.enhanced -> when (options.quality) {
-            Quality.Small -> 90_000L
-            Quality.Balanced -> 200_000L
-            Quality.Best -> 480_000L
+            Quality.Small -> 200_000L
+            Quality.Balanced -> 500_000L
+            Quality.Best -> 1_400_000L
         }
         else -> perPageWithoutEnhance(options)
     }

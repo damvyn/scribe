@@ -81,7 +81,7 @@ class PdfOptionsTest {
         assertEquals(Quality.Balanced.scanDpi, enhanced.dpi)
         assertEquals(Quality.Balanced.colorDpi, plain.dpi)
         assertTrue(estimateBytes(5, enhanced) > estimateBytes(5, enhanced.copy(color = ColorMode.BlackWhite)))
-        assertTrue(estimateBytes(5, enhanced) < estimateBytes(5, plain)) // white paper compresses well
+        assertTrue(estimateBytes(5, enhanced) > estimateBytes(5, plain)) // more pixels, crisper text
         // Enhance belongs to Original: it changes nothing for Grayscale or B&W.
         val gray = enhanced.copy(color = ColorMode.Grayscale)
         assertTrue(!gray.enhanced)
