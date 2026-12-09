@@ -6,6 +6,22 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PageListTest {
+
+    @Test
+    fun replaceKeepsPlaceAndAdjustButDropsCropAndRotation() {
+        val adjust = com.damvyn.scribe.pdf.Adjust(brightness = 0.3f)
+        val list = PageList().add(listOf("a", "b", "c"))
+        val id = list.pages[1].id
+        val edited = list.update(id) { it.copy(uri = "b-crop", corners = Quad.FULL, rotation = 90) }.adjust(id, adjust)
+        val retaken = edited.replace(id, "new")
+        val page = retaken.pages[1]
+        assertEquals(listOf("a", "new", "c"), retaken.pages.map { it.uri })
+        assertEquals(id, page.id)
+        assertEquals("new", page.source)
+        assertEquals(null, page.corners)
+        assertEquals(0, page.rotation)
+        assertEquals(adjust, page.adjust)
+    }
     private fun PageList.uris() = pages.map { it.uri }
 
     @Test

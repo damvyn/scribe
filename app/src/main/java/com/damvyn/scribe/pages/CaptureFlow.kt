@@ -1,9 +1,9 @@
 package com.damvyn.scribe.pages
 
 /** Where to go when the user leaves the built-in camera. */
-enum class CameraExit { Pages, Home }
+enum class CameraExit { Editor, Home }
 
-fun cameraExit(pageCount: Int): CameraExit = if (pageCount > 0) CameraExit.Pages else CameraExit.Home
+fun cameraExit(pageCount: Int): CameraExit = if (pageCount > 0) CameraExit.Editor else CameraExit.Home
 
 /**
  * Maps the phone's physical orientation (degrees from OrientationEventListener, or -1 when

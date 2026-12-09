@@ -47,6 +47,12 @@ data class PageList(
     /** Turns a page a quarter turn clockwise. */
     fun rotate(id: Long): PageList = update(id) { it.copy(rotation = (it.rotation + 90) % 360) }
 
+    /**
+     * Retake: a new photo in this page's place. The crop and rotation belonged to the old photo,
+     * so they go; the page's own adjustments stay.
+     */
+    fun replace(id: Long, uri: String): PageList = update(id) { it.copy(uri = uri, source = uri, corners = null, rotation = 0) }
+
     /** This page's own adjustments; null goes back to the PDF's default. */
     fun adjust(id: Long, adjust: Adjust?): PageList = update(id) { it.copy(adjust = adjust) }
 

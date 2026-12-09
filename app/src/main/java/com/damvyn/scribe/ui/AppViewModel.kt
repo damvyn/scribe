@@ -139,9 +139,42 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
             runOn(page.id) {
                 // At most two at a time: each decodes a full-size photo.
                 cropSlots.withPermit { processor.autoCrop(page.uri, requireBackground) }?.let { cropped ->
-                    updatePages(pages.update(page.id) { it.copy(uri = cropped.uri, corners = cropped.corners) })
+                    // Only if the page still shows this photo (not retaken meanwhile).
+                    updatePages(pages.update(page.id) { if (it.source == page.source) it.copy(uri = cropped.uri, corners = cropped.corners) else it })
                 }
             }
+        }
+    }
+
+    /**
+     * Retake: [uri] replaces page [id]'s photo and is cropped to its page in the background, like
+     * a new page (gallery photos only when clearly a photo of paper). The old photo's files go.
+     */
+    fun replacePage(id: Long, uri: String, fromGallery: Boolean) {
+        val old = pages.find(id) ?: return
+        updatePages(pages.replace(id, uri))
+        store.delete(old.uri)
+        store.delete(old.source)
+        runOn(id) {
+            cropSlots.withPermit { processor.autoCrop(uri, requireBackground = fromGallery) }?.let { cropped ->
+                // Only if the page still shows this photo (not retaken again meanwhile).
+                updatePages(pages.update(id) { if (it.source == uri) it.copy(uri = cropped.uri, corners = cropped.corners) else it })
+            }
+        }
+    }
+
+    /** Retake with Google's scanner: its page is already cropped; copy it into the app's folder. */
+    fun replaceWithScanned(id: Long, scanned: Uri) {
+        viewModelScope.launch {
+            val uri = withContext(Dispatchers.IO) { store.import(scanned)?.let { store.uriFor(it).toString() } }
+            if (uri == null) {
+                message = R.string.photo_not_saved
+                return@launch
+            }
+            val old = pages.find(id) ?: return@launch
+            updatePages(pages.replace(id, uri))
+            store.delete(old.uri)
+            store.delete(old.source)
         }
     }
 
@@ -293,13 +326,23 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         if (uri != source) store.delete(uri)
     }
 
+    /** Jobs running per page: a retake can start a second job before the first one ends. */
+    private val jobs = mutableMapOf<Long, Int>()
+
     private fun runOn(id: Long, work: suspend () -> Unit) {
+        jobs[id] = (jobs[id] ?: 0) + 1
         processing = processing + id
         viewModelScope.launch {
             try {
                 work()
             } finally {
-                processing = processing - id
+                val left = (jobs[id] ?: 1) - 1
+                if (left > 0) {
+                    jobs[id] = left
+                } else {
+                    jobs.remove(id)
+                    processing = processing - id
+                }
             }
         }
     }

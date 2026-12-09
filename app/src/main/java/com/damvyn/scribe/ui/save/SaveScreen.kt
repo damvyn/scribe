@@ -20,6 +20,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredWidth
@@ -125,6 +135,13 @@ fun SaveScreen(
     onRotatePage: (Long) -> Unit,
     onAdjustPage: (Long, Adjust) -> Unit,
     onAdjustAll: (Adjust) -> Unit,
+    processing: Set<Long>,
+    onMovePage: (from: Int, to: Int) -> Unit,
+    onRemovePage: (Long) -> Unit,
+    onRestorePage: (Page, Int) -> Unit,
+    onRetakePage: (Long, fromGallery: Boolean) -> Unit,
+    onCamera: () -> Unit,
+    onGallery: () -> Unit,
     previewPage: Int = 0,
     onPreviewPageChange: (Int) -> Unit = {},
 ) {
@@ -139,21 +156,79 @@ fun SaveScreen(
         if (uri != null) onSave(options, pdfName, uri)
     }
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = previewPage.coerceIn(0, maxOf(0, pages.size - 1)))
-    // The page in the middle of the view: shown as "2 / 6" and remembered for coming back.
-    // The active page: the one the user tapped (page 1 at first). The counter, the outline and the
-    // Rotate / Edit edges buttons all follow it; scrolling doesn't change it.
-    var currentPage by rememberSaveable { mutableIntStateOf(previewPage.coerceIn(0, maxOf(0, pages.size - 1))) }
+    val stripState = rememberLazyGridState()
+    val scope = rememberCoroutineScope()
+    val snackbar = remember { SnackbarHostState() }
+    val pageRemovedText = stringResource(R.string.page_removed)
+    val undoText = stringResource(R.string.undo)
+    // The active page: the one the user tapped (page 1 at first), kept by id so it stays active when
+    // pages move. The counter, the outline and the page buttons all follow it; scrolling doesn't.
+    var activeId by rememberSaveable { mutableLongStateOf(pages.getOrNull(previewPage)?.id ?: -1L) }
+    val currentPage = pages.indexOfFirst { it.id == activeId }.coerceAtLeast(0)
+    LaunchedEffect(pages, activeId) {
+        if (pages.none { it.id == activeId }) pages.firstOrNull()?.let { activeId = it.id }
+    }
     LaunchedEffect(currentPage) { onPreviewPageChange(currentPage) }
+    // Keep the active page's thumbnail in view (after a tap in the preview, a move, a delete).
+    LaunchedEffect(currentPage, pages.size) {
+        val info = stripState.layoutInfo
+        val shown = info.visibleItemsInfo.any {
+            it.index == currentPage && it.offset.x >= 0 && it.offset.x + it.size.width <= info.viewportEndOffset
+        }
+        if (!shown && pages.isNotEmpty()) stripState.animateScrollToItem(currentPage)
+    }
+    fun select(index: Int) {
+        pages.getOrNull(index)?.let { activeId = it.id }
+        scope.launch { listState.animateScrollToItem(index) }
+    }
+    fun remove(index: Int) {
+        val page = pages.getOrNull(index) ?: return
+        // The next page (or the one before, for the last) becomes active.
+        (pages.getOrNull(index + 1) ?: pages.getOrNull(index - 1))?.let { activeId = it.id }
+        onRemovePage(page.id)
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(pageRemovedText, actionLabel = undoText, duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) {
+                onRestorePage(page, index)
+                activeId = page.id
+                listState.animateScrollToItem(index)
+            }
+        }
+    }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
-            DocumentPreview(
-                pages, options, listState,
-                onOpenPage = onOpenPage,
-                onRotatePage = onRotatePage,
-                currentPage = currentPage,
-                onTapPage = { currentPage = it },
-                modifier = Modifier.weight(1f).fillMaxWidth(),
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                if (pages.isEmpty()) {
+                    Text(
+                        stringResource(R.string.need_one_page),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                    )
+                } else {
+                    DocumentPreview(
+                        pages, options, listState,
+                        onOpenPage = onOpenPage,
+                        onRotatePage = onRotatePage,
+                        onRetakePage = onRetakePage,
+                        onRemovePage = ::remove,
+                        currentPage = currentPage,
+                        onTapPage = { index -> pages.getOrNull(index)?.let { activeId = it.id } },
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+            }
+            PageStrip(
+                pages = pages,
+                current = currentPage,
+                processing = processing,
+                state = stripState,
+                onSelect = ::select,
+                onMove = onMovePage,
+                onCamera = onCamera,
+                onGallery = onGallery,
             )
             SecondaryTabRow(
                 selectedTabIndex = tab.ordinal,
@@ -260,6 +335,8 @@ private fun DocumentPreview(
     listState: LazyListState,
     onOpenPage: (Long) -> Unit,
     onRotatePage: (Long) -> Unit,
+    onRetakePage: (Long, fromGallery: Boolean) -> Unit,
+    onRemovePage: (Int) -> Unit,
     currentPage: Int,
     onTapPage: (Int) -> Unit,
     modifier: Modifier,
@@ -362,6 +439,24 @@ private fun DocumentPreview(
             ) {
                 OverlayButton(R.drawable.ic_rotate, R.string.rotate) { onRotatePage(page.id) }
                 OverlayButton(R.drawable.ic_crop, R.string.edit_edges) { onOpenPage(page.id) }
+                // Retake: a new photo from the camera or the gallery takes this page's place.
+                Box {
+                    var menu by remember { mutableStateOf(false) }
+                    OverlayButton(R.drawable.ic_camera, R.string.retake) { menu = true }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.retake_camera)) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_camera), null) },
+                            onClick = { menu = false; onRetakePage(page.id, false) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.retake_gallery)) },
+                            leadingIcon = { Icon(painterResource(R.drawable.ic_gallery), null) },
+                            onClick = { menu = false; onRetakePage(page.id, true) },
+                        )
+                    }
+                }
+                OverlayButton(R.drawable.ic_delete, R.string.delete_page) { onRemovePage(currentPage) }
             }
         }
     }
@@ -370,7 +465,7 @@ private fun DocumentPreview(
 private val PAGE_GAP = 6.dp
 
 /** Vivid blue: the teal accent was too pale to see against white paper. */
-private val ActiveOutline = Color(0xFF2979FF)
+internal val ActiveOutline = Color(0xFF2979FF)
 
 /** Dark and slightly see-through, so it reads on white paper without hiding it. */
 private val OverlayColor = Color(0xCC1E1E1E)

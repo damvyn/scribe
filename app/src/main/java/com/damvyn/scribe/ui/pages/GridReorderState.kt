@@ -1,5 +1,6 @@
 package com.damvyn.scribe.ui.pages
 
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.lazy.grid.LazyGridItemInfo
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -70,13 +71,18 @@ class GridReorderState internal constructor(
         draggingIndex = null
     }
 
+    /** Scrolls when the finger is near either end: up/down for a vertical grid, sideways for a horizontal one. */
     private fun autoScroll() {
         val info = gridState.layoutInfo
         val step = edgePx / 4
-        when {
-            pointer.y < info.viewportStartOffset + edgePx -> pointer -= Offset(0f, -gridState.dispatchRawDelta(-step))
-            pointer.y > info.viewportEndOffset - edgePx -> pointer += Offset(0f, gridState.dispatchRawDelta(step))
+        val horizontal = info.orientation == Orientation.Horizontal
+        val along = if (horizontal) pointer.x else pointer.y
+        val moved = when {
+            along < info.viewportStartOffset + edgePx -> gridState.dispatchRawDelta(-step)
+            along > info.viewportEndOffset - edgePx -> gridState.dispatchRawDelta(step)
+            else -> return
         }
+        pointer += if (horizontal) Offset(moved, 0f) else Offset(0f, moved)
     }
 
     private fun itemInfo(index: Int): LazyGridItemInfo? =

@@ -9,7 +9,7 @@ import org.junit.Test
 class CaptureFlowTest {
     @Test
     fun leavingCameraWithPagesShowsPages() {
-        assertEquals(CameraExit.Pages, cameraExit(pageCount = 2))
+        assertEquals(CameraExit.Editor, cameraExit(pageCount = 2))
     }
 
     @Test

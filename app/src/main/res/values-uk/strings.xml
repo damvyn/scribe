@@ -7,11 +7,8 @@
     <string name="empty_body">Сфотографуйте документи або виберіть зображення з галереї, щоб створити свій перший PDF.</string>
     <string name="take_photo">Зробити фото</string>
     <string name="open_gallery">Вибрати з галереї</string>
-    <string name="reorder_hint">Торкніться сторінки, щоб підправити її краї. Утримуйте й перетягніть, щоб перемістити.</string>
-    <string name="remove_page">Видалити сторінку %1$d</string>
     <string name="page_removed">Сторінку видалено</string>
     <string name="undo">Повернути</string>
-    <string name="create_pdf">Створити PDF</string>
     <string name="need_one_page">Додайте хоча б одну сторінку, щоб створити PDF</string>
     <string name="image_unavailable">Не вдалося завантажити зображення</string>
     <string name="discard_title">Відмовитися від цього PDF?</string>
@@ -35,7 +32,7 @@
     <string name="auto_detect">Авто</string>
     <string name="apply">Застосувати</string>
     <string name="crop_failed">Не вдалося обрізати сторінку. Спробуйте ще раз.</string>
-    <string name="open_page">Налаштувати сторінку %1$d</string>
+    <string name="open_page">Показати сторінку %1$d</string>
     <string name="file_name">Назва файлу</string>
     <string name="size_a4">A4</string>
     <string name="size_letter">Letter</string>
@@ -60,7 +57,10 @@
     <string name="darker">Темніше</string>
     <string name="darkness">Темність тексту</string>
     <string name="rotate">Повернути</string>
-    <string name="rotate_page">Повернути сторінку %1$d</string>
+    <string name="retake">Перезняти</string>
+    <string name="retake_camera">Нове фото</string>
+    <string name="retake_gallery">З галереї</string>
+    <string name="delete_page">Видалити сторінку</string>
     <string name="edit_edges">Змінити краї</string>
     <string name="quality">Якість</string>
     <string name="quality_small">Мала</string>
@@ -85,12 +85,6 @@
     <string name="page_counter">%1$d з %2$d</string>
     <string name="page_of">Сторінка %1$d з %2$d</string>
     <string name="share_named">Поділитися: %1$s</string>
-    <plurals name="new_pdf_title">
-        <item quantity="one">Новий PDF · %1$d сторінка</item>
-        <item quantity="few">Новий PDF · %1$d сторінки</item>
-        <item quantity="many">Новий PDF · %1$d сторінок</item>
-        <item quantity="other">Новий PDF · %1$d сторінки</item>
-    </plurals>
     <plurals name="pages_count">
         <item quantity="one">%1$d сторінка</item>
         <item quantity="few">%1$d сторінки</item>

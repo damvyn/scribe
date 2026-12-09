@@ -36,14 +36,14 @@ import com.damvyn.scribe.ui.camera.CameraScreen
 import com.damvyn.scribe.ui.done.DoneScreen
 import com.damvyn.scribe.ui.home.HomeScreen
 import com.damvyn.scribe.ui.save.SaveScreen
-import com.damvyn.scribe.ui.pages.PagesScreen
 import com.damvyn.scribe.ui.scan.rememberDocumentScanner
 import com.damvyn.scribe.settings.CameraChoice
 import com.damvyn.scribe.settings.ThemeChoice
 import com.damvyn.scribe.ui.settings.SettingsScreen
 import com.damvyn.scribe.ui.theme.ScribeTheme
 
-private enum class Screen { Home, Pages, Camera, Adjust, Save, Done, Settings }
+/** Save is the editor: every page, its settings and Save PDF on one screen. */
+private enum class Screen { Home, Camera, Adjust, Save, Done, Settings }
 
 private fun pdfExists(context: android.content.Context, uri: String) =
     com.damvyn.scribe.pdf.PdfExporter(context).exists(uri.toUri())
@@ -81,9 +81,9 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
     val pages = vm.pages
     var screen by screenState
     var adjustId by rememberSaveable { mutableLongStateOf(-1L) }
-    // Edit edges can be opened from Pages or from the Save preview; go back to where it came from.
-    var adjustFrom by rememberSaveable { mutableStateOf(Screen.Pages) }
     var previewPage by rememberSaveable { mutableIntStateOf(0) }
+    // Retake: the page whose photo the next camera shot, scan or gallery pick replaces (-1: none).
+    var retakeId by rememberSaveable { mutableLongStateOf(-1L) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
 
     vm.message?.let { msg ->
@@ -97,17 +97,27 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
     val picker = rememberLauncherForActivityResult(PickMultipleVisualMedia()) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
             vm.addGalleryImages(uris.map(Uri::toString))
-            screen = Screen.Pages
+            screen = Screen.Save
         }
     }
     val openGallery = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
+    val retakePicker = rememberLauncherForActivityResult(PickVisualMedia()) { uri: Uri? ->
+        if (uri != null && retakeId >= 0) vm.replacePage(retakeId, uri.toString(), fromGallery = true)
+        retakeId = -1L
+    }
 
     // Camera button: the camera chosen in Settings. Scribe's own camera (CameraX + OpenCV) by
     // default; Google's document scanner if chosen, falling back to ours without Play services.
     val openScanner = rememberDocumentScanner(
         onPages = { scanned ->
-            vm.addScannedPages(scanned)
-            screen = Screen.Pages
+            if (retakeId >= 0) {
+                // Retake keeps one page: the first one scanned.
+                scanned.firstOrNull()?.let { vm.replaceWithScanned(retakeId, it) }
+                retakeId = -1L
+            } else {
+                vm.addScannedPages(scanned)
+            }
+            screen = Screen.Save
         },
         onUnavailable = { screen = Screen.Camera },
     )
@@ -116,12 +126,21 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
     }
 
     fun leaveCamera() {
+        retakeId = -1L
         screen = when (cameraExit(pages.size)) {
-            CameraExit.Pages -> Screen.Pages
+            CameraExit.Editor -> Screen.Save
             CameraExit.Home -> Screen.Home
         }
     }
-    fun leavePages() {
+    fun retake(id: Long, fromGallery: Boolean) {
+        retakeId = id
+        when {
+            fromGallery -> retakePicker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
+            vm.settings.camera == CameraChoice.Google -> openScanner()
+            else -> screen = Screen.Camera
+        }
+    }
+    fun leaveEditor() {
         if (pages.isEmpty()) {
             // Nothing to lose, but reset the Save options and file name for the next PDF.
             vm.discard()
@@ -130,17 +149,16 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
             confirmDiscard = true
         }
     }
-    BackHandler(enabled = screen == Screen.Pages) { leavePages() }
     BackHandler(enabled = screen == Screen.Settings) { screen = Screen.Home }
     BackHandler(enabled = screen == Screen.Camera) { leaveCamera() }
-    BackHandler(enabled = screen == Screen.Adjust) { screen = adjustFrom }
+    BackHandler(enabled = screen == Screen.Adjust) { screen = Screen.Save }
     BackHandler(enabled = screen == Screen.Save) {
-        if (vm.export !is ExportState.Working) screen = Screen.Pages
+        if (vm.export !is ExportState.Working) leaveEditor()
     }
     // Back from Done keeps the pages (like Back to edit); only Finish lets them go.
     BackHandler(enabled = screen == Screen.Done) {
         vm.exportFinished()
-        screen = Screen.Pages
+        screen = Screen.Save
     }
 
     // Saving finished: show the Done screen.
@@ -172,36 +190,29 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
             store = vm.store,
             pageCount = pages.size,
             lastPhoto = pages.pages.lastOrNull()?.uri,
-            onPhoto = vm::addCameraPhoto,
+            onPhoto = { uri ->
+                if (retakeId >= 0) {
+                    // Retake is one photo: back to the editor with it.
+                    vm.replacePage(retakeId, uri, fromGallery = false)
+                    retakeId = -1L
+                    screen = Screen.Save
+                } else {
+                    vm.addCameraPhoto(uri)
+                }
+            },
             onDone = ::leaveCamera,
-        )
-        Screen.Pages -> PagesScreen(
-            pages = pages,
-            processing = vm.processing,
-            onPagesChange = vm::updatePages,
-            onOpenPage = { id ->
-                adjustId = id
-                adjustFrom = Screen.Pages
-                screen = Screen.Adjust
-            },
-            onCamera = openCamera,
-            onGallery = openGallery,
-            onCreatePdf = {
-                previewPage = 0
-                screen = Screen.Save
-            },
         )
         Screen.Adjust -> {
             val page = pages.find(adjustId)
             if (page == null) {
-                LaunchedEffect(Unit) { screen = adjustFrom }
+                LaunchedEffect(Unit) { screen = Screen.Save }
             } else {
                 AdjustScreen(
                     page = page,
                     detect = vm::detect,
                     onApply = { corners ->
                         vm.applyCorners(page.id, corners)
-                        screen = adjustFrom
+                        screen = Screen.Save
                     },
                 )
             }
@@ -216,12 +227,18 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
             onSave = vm::savePdf,
             onOpenPage = { id ->
                 adjustId = id
-                adjustFrom = Screen.Save
                 screen = Screen.Adjust
             },
             onRotatePage = vm::rotatePage,
             onAdjustPage = vm::adjustPage,
             onAdjustAll = vm::adjustAllPages,
+            processing = vm.processing,
+            onMovePage = { from, to -> vm.updatePages(vm.pages.move(from, to)) },
+            onRemovePage = { id -> vm.updatePages(vm.pages.remove(id)) },
+            onRestorePage = { page, index -> vm.updatePages(vm.pages.restore(page, index)) },
+            onRetakePage = ::retake,
+            onCamera = openCamera,
+            onGallery = openGallery,
             previewPage = previewPage,
             onPreviewPageChange = { previewPage = it },
         )
@@ -232,7 +249,7 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
                     export.inDownloads,
                     onBackToEdit = {
                         vm.exportFinished()
-                        screen = Screen.Pages
+                        screen = Screen.Save
                     },
                     onFinish = {
                         vm.finish()
@@ -242,7 +259,7 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
             } else {
                 // Android closed the app on this screen: the pages are still kept (until Finish),
                 // so show them rather than Home, where a new scan would add to them unseen.
-                LaunchedEffect(Unit) { screen = if (pages.isEmpty()) Screen.Home else Screen.Pages }
+                LaunchedEffect(Unit) { screen = if (pages.isEmpty()) Screen.Home else Screen.Save }
             }
         }
     }
