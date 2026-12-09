@@ -89,21 +89,41 @@ class QuadTest {
         assertEquals(Quad.FULL, Quad.FULL.withCorner(7, Pt(0f, 0f)))
     }
 
+    /** A [w]×[h] grey image filled with [bg], with a filled rectangle of [fill] and/or a rectangle outline. */
+    private fun image(w: Int, h: Int, bg: Int, rect: IntArray? = null, fill: Int = 0, box: IntArray? = null): ByteArray {
+        val img = ByteArray(w * h) { bg.toByte() }
+        rect?.let { (x0, y0, x1, y1) -> for (y in y0 until y1) for (x in x0 until x1) img[y * w + x] = fill.toByte() }
+        box?.let { (x0, y0, x1, y1) ->
+            for (x in x0..x1) for (t in 0..2) { img[(y0 + t) * w + x] = 0; img[(y1 - t) * w + x] = 0 }
+            for (y in y0..y1) for (t in 0..2) { img[y * w + x0 + t] = 0; img[y * w + x1 - t] = 0 }
+        }
+        return img
+    }
+    private fun quad(w: Int, h: Int, x0: Int, y0: Int, x1: Int, y1: Int) =
+        Quad(Pt(x0f(x0, w), x0f(y0, h)), Pt(x0f(x1, w), x0f(y0, h)), Pt(x0f(x1, w), x0f(y1, h)), Pt(x0f(x0, w), x0f(y1, h)))
+    private fun x0f(v: Int, size: Int) = v.toFloat() / size
+
     @Test
     fun paperOnDarkTableIsAccepted() {
-        assertTrue(isPaperOnBackground(area = 0.6f, insideMean = 210.0, outsideMean = 90.0))
+        val img = image(400, 500, bg = 70, rect = intArrayOf(60, 50, 340, 450), fill = 220)
+        val c = edgeContrasts(img, 400, 500, quad(400, 500, 60, 50, 340, 450), band = 8f)
+        assertTrue(c.all { it != null && it > 100 })
+        assertTrue(looksLikePaperEdges(c))
     }
 
     @Test
-    fun boxInsideAFlatScanIsRejected() {
-        // A table or frame on white paper: white all around it.
-        assertFalse(isPaperOnBackground(area = 0.7f, insideMean = 235.0, outsideMean = 240.0))
-        // Slightly darker border region, still not a real background.
-        assertFalse(isPaperOnBackground(area = 0.7f, insideMean = 230.0, outsideMean = 215.0))
+    fun boxInsideAPageFillingThePhotoIsRejected() {
+        // White paper fills the photo, darker shadow in one corner region, a table box inside.
+        val img = image(400, 500, bg = 230, rect = intArrayOf(0, 380, 120, 500), fill = 120, box = intArrayOf(40, 120, 360, 400))
+        val c = edgeContrasts(img, 400, 500, quad(400, 500, 40, 120, 360, 400), band = 8f)
+        assertFalse(looksLikePaperEdges(c))
     }
 
     @Test
-    fun outlineAlmostTheWholeImageIsRejected() {
-        assertFalse(isPaperOnBackground(area = 0.95f, insideMean = 220.0, outsideMean = 60.0))
+    fun edgesBeyondThePhotoGiveNoEvidence() {
+        val img = image(400, 500, bg = 220)
+        val c = edgeContrasts(img, 400, 500, quad(400, 500, 0, 0, 399, 499), band = 8f)
+        assertTrue(c.all { it == null })
+        assertFalse(looksLikePaperEdges(c))
     }
 }

@@ -88,13 +88,58 @@ fun pickBestQuad(candidates: List<List<Pt>>, minArea: Float = 0.15f, maxArea: Fl
         .maxByOrNull { it.area() }
 
 /**
- * True if a page outline covering [area] of the image looks like a sheet of paper photographed on
- * a background: some background is visible around it, and the paper ([insideMean], 0–255) is
- * clearly brighter than what is around it ([outsideMean]). In a flat scan or screenshot, a box
- * inside the page (a table, a frame) has white paper around it, so it is rejected.
+ * How much brighter it is just inside each edge of [quad] than just outside, in a grey image
+ * ([gray], one byte per pixel, [width]×[height]), sampled at [band] pixels on either side along the
+ * middle of each edge. One value per edge (top, right, bottom, left): the median difference, or
+ * null where the outside is beyond the image for most of the edge (no evidence either way).
  */
-fun isPaperOnBackground(area: Float, insideMean: Double, outsideMean: Double): Boolean =
-    area <= 0.92f && insideMean - outsideMean >= 30.0
+fun edgeContrasts(gray: ByteArray, width: Int, height: Int, quad: Quad, band: Float): List<Float?> {
+    require(gray.size == width * height)
+    val pts = quad.corners.map { Pt(it.x * width, it.y * height) }
+    val cx = pts.sumOf { it.x.toDouble() }.toFloat() / 4
+    val cy = pts.sumOf { it.y.toDouble() }.toFloat() / 4
+    fun at(x: Float, y: Float): Int? {
+        val xi = x.toInt()
+        val yi = y.toInt()
+        if (x < 0 || y < 0 || xi >= width || yi >= height) return null
+        return gray[yi * width + xi].toInt() and 0xFF
+    }
+    return (0 until 4).map { e ->
+        val a = pts[e]
+        val b = pts[(e + 1) % 4]
+        val len = hypot(b.x - a.x, b.y - a.y).coerceAtLeast(1e-3f)
+        // Unit normal, turned to point away from the middle of the quad (outwards).
+        var nx = -(b.y - a.y) / len
+        var ny = (b.x - a.x) / len
+        val mx = (a.x + b.x) / 2
+        val my = (a.y + b.y) / 2
+        if ((mx - cx) * nx + (my - cy) * ny < 0) { nx = -nx; ny = -ny }
+        val samples = EDGE_SAMPLES
+        val diffs = (0 until samples).mapNotNull { k ->
+            // Stay away from the corners, where two edges meet.
+            val t = 0.15f + 0.7f * k / (samples - 1)
+            val px = a.x + (b.x - a.x) * t
+            val py = a.y + (b.y - a.y) * t
+            val inside = at(px - nx * band, py - ny * band)
+            val outside = at(px + nx * band, py + ny * band)
+            if (inside == null || outside == null) null else (inside - outside).toFloat()
+        }
+        if (diffs.size < samples / 2) null else diffs.sorted()[diffs.size / 2]
+    }
+}
+
+private const val EDGE_SAMPLES = 21
+
+/**
+ * True if the outline found looks like the edges of a sheet of paper on a darker background:
+ * along every edge where it can be seen, it is clearly brighter inside than outside, and at least
+ * three edges can be seen. A table, a frame or a shadow inside a page that fills the photo has
+ * paper on both sides of some of its lines, so it is rejected (the photo is then used as it is).
+ */
+fun looksLikePaperEdges(contrasts: List<Float?>, minStep: Float = 25f): Boolean {
+    val seen = contrasts.filterNotNull()
+    return seen.size >= 3 && seen.all { it >= minStep }
+}
 
 /**
  * Pixel size of the straightened page cut from a [width]×[height] photo:
