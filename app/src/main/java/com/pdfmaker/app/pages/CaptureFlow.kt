@@ -1,0 +1,31 @@
+package com.pdfmaker.app.pages
+
+/** Where to go when the user leaves the built-in camera. */
+enum class CameraExit { Pages, Home }
+
+fun cameraExit(pageCount: Int): CameraExit = if (pageCount > 0) CameraExit.Pages else CameraExit.Home
+
+/**
+ * Maps the phone's physical orientation (degrees from OrientationEventListener, or -1 when
+ * flat/unknown) to a display rotation (same values as android.view.Surface.ROTATION_*),
+ * so photos taken with the phone held sideways come out the right way up.
+ * Returns null when the orientation is unknown (keep the previous rotation).
+ */
+fun rotationForOrientation(degrees: Int): Int? = when {
+    degrees < 0 -> null
+    degrees % 360 >= 315 || degrees % 360 < 45 -> 0  // ROTATION_0: upright
+    degrees % 360 < 135 -> 3                         // ROTATION_270: top of phone to the right
+    degrees % 360 < 225 -> 2                         // ROTATION_180: upside down
+    else -> 1                                        // ROTATION_90: top of phone to the left
+}
+
+/**
+ * File name of a photo the app stored itself, from its content URI
+ * ("content://<authority>/pages/<name>"), or null for any other URI (e.g. a gallery photo).
+ */
+fun ownedPageFileName(uri: String, authority: String): String? {
+    val prefix = "content://$authority/pages/"
+    if (!uri.startsWith(prefix)) return null
+    val name = uri.removePrefix(prefix)
+    return name.takeIf { it.isNotEmpty() && '/' !in it && name != ".." && name != "." }
+}

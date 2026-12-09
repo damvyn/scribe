@@ -1,0 +1,50 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+Android app that takes several images (from the camera or the photo gallery) and combines them into a single PDF file.
+
+- Kotlin + Jetpack Compose (single-activity). No XML layouts.
+- `minSdk = 33` (Android 13). Don't add compatibility code or permission branches for older API levels.
+- PDF generation library is **not decided yet**. Ask before choosing one or adding a dependency for it.
+
+## UI style ("Camera first", chosen 2026-12-09)
+
+- Dark theme by default: background `#121212`, surfaces `#1E1E1E` / `#2A2A2A`, text `#F5F5F5`, secondary text `#A1A1AA`.
+- Teal accent `#2DD4BF`, with `#042F2E` for content on the accent. Selected/soft state: `#134E4A` background, `#CCFBF1` text.
+- Camera: black full-screen view with a 3:4 viewfinder, a page-count pill, the last page's thumbnail on the left, the teal shutter in the center, and a Done button on the right.
+- Home: "Recent PDFs" list, with a large round shutter button centered at the bottom and a Gallery button to its left.
+- Flow: Home → Pages (3-column thumbnail grid: page numbers, delete ✕, "Add page" tile, drag to reorder) → Save PDF (file name, page size A4/Letter/Fit to image, color Original / Black & White (requested 2026-12-09), quality Small/Balanced/Best with size estimate, white margins toggle, save location) → Done (Open / Share / Start new PDF).
+- Rounded corners around 14dp, and pill-shaped buttons.
+
+## Commands (Windows)
+
+Use the Gradle wrapper via `.\gradlew.bat` (or `./gradlew` from Git Bash):
+
+- Build debug APK: `.\gradlew.bat assembleDebug`
+- Unit tests: `.\gradlew.bat test`; a single class: `.\gradlew.bat testDebugUnitTest --tests "com.example.ClassName"`
+- Lint: `.\gradlew.bat lint`
+- Install on the connected phone: `.\gradlew.bat installDebug`
+- No system Java is installed: set `JAVA_HOME` to Android Studio's bundled JDK first (`$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"`).
+- `adb` is not on PATH: use `$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe`. To screenshot the phone, run `adb exec-out screencap -p > file.png`. If the image is black, the phone is locked; ask the user to unlock it.
+- `compileSdk` must be API 37.2 (`release(37) { minorApiLevel = 2 }`): the current Compose libraries won't build against 37.0.
+- The test phone runs Android 13 (API 33, the minimum), at 720×1600. Its system UI is in Ukrainian, so the photo picker's buttons are not in English.
+- Testing on the phone with adb: debug builds take about 5 s to start, so wait before tapping. Test images are in `/sdcard/Pictures/PDFMakerTest/` and show first in the picker; the other photos are the user's own, so don't select them. `input draganddrop x1 y1 x2 y2 1500` does a long-press drag, while `input swipe` and `input motionevent` don't trigger a long press.
+- The test phone's camera app (LineageOS Aperture) doesn't draw the Cancel/Confirm buttons on its review screen. This is why the app has its own camera. To list the app's saved camera photos, run `adb shell run-as com.pdfmaker.app ls files/pages`.
+
+## Android 13+ media and camera
+
+- Gallery: use the system Photo Picker (`ActivityResultContracts.PickMultipleVisualMedia`). It needs **no** runtime permission. Don't request `READ_MEDIA_IMAGES` or `READ_EXTERNAL_STORAGE`.
+- Camera button: opens Google's ML Kit Document Scanner (`ui/scan/DocumentScanner.kt`, chosen by the user 2026-12-09). It finds the page edges, crops and straightens each page, and supports several pages in a row. It runs in Google Play services, so it needs no `CAMERA` permission of our own. Its JPEGs are copied into `files/pages/` (`PageStore.import`).
+- If the scanner can't start (no Play services), the app falls back to its own CameraX camera (`ui/camera/CameraScreen.kt`). That camera requests `CAMERA` at runtime and binds with the PreviewView viewport, so photos match the viewfinder.
+- App-owned photos are referenced as `FileProvider` `content://` URIs (`PageStore`) and deleted on discard or on a fresh start.
+- Write output PDFs through `MediaStore` (Downloads/Documents) or the Storage Access Framework (`CreateDocument`). Don't use raw file paths on shared storage.
+- Decode images downsampled and rotate them by their EXIF orientation before drawing them onto PDF pages, so large camera photos don't cause out-of-memory errors.
+
+## Working conventions
+
+- Before any non-trivial change, propose a short plan and wait for approval.
+- Don't add manifest permissions or third-party dependencies without asking first.
+- Add or update unit tests along with code changes.
