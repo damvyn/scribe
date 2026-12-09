@@ -8,6 +8,7 @@ import android.graphics.Bitmap
 import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import kotlinx.coroutines.Dispatchers
@@ -20,7 +21,8 @@ import kotlin.math.roundToInt
 
 /** Renders page images into a PDF and saves it to Downloads/Scribe or a chosen document. */
 class PdfExporter(context: Context) {
-    private val resolver = context.applicationContext.contentResolver
+    private val appContext = context.applicationContext
+    private val resolver = appContext.contentResolver
 
     data class Saved(val uri: Uri, val name: String, val sizeBytes: Long)
 
@@ -130,6 +132,31 @@ class PdfExporter(context: Context) {
                 if (c.moveToFirst()) (c.getString(0) ?: fallback) to c.getLong(1) else null
             }
         }.getOrNull() ?: (fallback to 0L)
+
+    /**
+     * Renames a saved PDF. Works for files in Downloads/Scribe (MediaStore) and for files saved to
+     * a chosen location (Storage Access Framework). Returns the new uri and name, or null if the
+     * file can't be renamed (e.g. it was saved by an earlier install of the app).
+     */
+    fun rename(uri: Uri, newName: String): Pair<Uri, String>? = runCatching {
+        val newUri = if (DocumentsContract.isDocumentUri(appContext, uri)) {
+            DocumentsContract.renameDocument(resolver, uri, newName) ?: uri
+        } else {
+            val values = ContentValues().apply { put(MediaStore.MediaColumns.DISPLAY_NAME, newName) }
+            if (resolver.update(uri, values, null, null) == 0) return null
+            uri
+        }
+        newUri to nameAndSize(newUri, newName).first
+    }.getOrNull()
+
+    /** Deletes a saved PDF file. True if it is gone (also when it was already deleted). */
+    fun delete(uri: Uri): Boolean = runCatching {
+        if (DocumentsContract.isDocumentUri(appContext, uri)) {
+            DocumentsContract.deleteDocument(resolver, uri)
+        } else {
+            resolver.delete(uri, null, null) > 0
+        }
+    }.getOrDefault(false) || !exists(uri)
 
     /** True if the saved PDF still exists (the user may have deleted it). */
     fun exists(uri: Uri): Boolean = runCatching {

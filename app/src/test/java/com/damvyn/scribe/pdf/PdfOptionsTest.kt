@@ -69,11 +69,4 @@ class PdfOptionsTest {
         assertTrue(estimateBytes(5, bw) < estimateBytes(5, color))
         assertEquals(0L, estimateBytes(0, color))
     }
-
-    @Test
-    fun sizeFormatting() {
-        assertEquals("1 KB", formatSize(10))
-        assertEquals("820 KB", formatSize(820_000))
-        assertEquals("1.4 MB", formatSize(1_400_000))
-    }
 }

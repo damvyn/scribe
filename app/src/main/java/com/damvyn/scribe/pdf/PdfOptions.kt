@@ -84,9 +84,3 @@ fun estimateBytes(pageCount: Int, options: PdfOptions): Long {
     }
     return pageCount * perPage
 }
-
-/** "820 KB", "1.4 MB". */
-fun formatSize(bytes: Long): String = when {
-    bytes < 1_000_000 -> "${maxOf(1, (bytes / 1000.0).roundToInt())} KB"
-    else -> "%.1f MB".format(java.util.Locale.US, bytes / 1_000_000.0)
-}

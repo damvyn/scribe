@@ -1,5 +1,6 @@
 package com.damvyn.scribe.ui.done
 
+import android.text.format.Formatter
 import androidx.core.net.toUri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,7 +34,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.damvyn.scribe.R
 import com.damvyn.scribe.pdf.RecentPdf
-import com.damvyn.scribe.pdf.formatSize
 import com.damvyn.scribe.ui.openPdf
 import com.damvyn.scribe.ui.sharePdf
 
@@ -65,7 +65,7 @@ fun DoneScreen(pdf: RecentPdf, inDownloads: Boolean, onStartNew: () -> Unit) {
                 val pages = pluralStringResource(R.plurals.pages_count, pdf.pages, pdf.pages)
                 val details = buildList {
                     add(pages)
-                    if (pdf.sizeBytes > 0) add(formatSize(pdf.sizeBytes))
+                    if (pdf.sizeBytes > 0) add(Formatter.formatShortFileSize(context, pdf.sizeBytes))
                     if (inDownloads) add(stringResource(R.string.downloads_folder))
                 }.joinToString(" · ")
                 Text(details, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)

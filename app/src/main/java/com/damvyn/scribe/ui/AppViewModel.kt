@@ -18,6 +18,7 @@ import com.damvyn.scribe.pdf.PdfExporter
 import com.damvyn.scribe.pdf.PdfOptions
 import com.damvyn.scribe.pdf.RecentPdf
 import com.damvyn.scribe.pdf.RecentStore
+import com.damvyn.scribe.pdf.sanitizePdfFileName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -163,6 +164,34 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     fun forgetRecent(uri: String) = storeRecents(recents.filterNot { it.uri == uri })
+
+    /** Renames a saved PDF file (and its entry in Recent PDFs). */
+    fun renameRecent(uri: String, input: String) {
+        val old = recents.find { it.uri == uri } ?: return
+        val newName = sanitizePdfFileName(input, old.name)
+        if (newName == old.name) return
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { exporter.rename(uri.toUri(), newName) }
+            if (result == null) {
+                message = R.string.rename_failed
+            } else {
+                storeRecents(RecentPdf.renamed(recents, uri, result.first.toString(), result.second))
+            }
+        }
+    }
+
+    /** Deletes a saved PDF file and forgets it. */
+    fun deleteRecent(uri: String) {
+        viewModelScope.launch {
+            val deleted = withContext(Dispatchers.IO) { exporter.delete(uri.toUri()) }
+            if (deleted) {
+                forgetRecent(uri)
+                message = R.string.pdf_deleted
+            } else {
+                message = R.string.delete_failed
+            }
+        }
+    }
 
     private fun storeRecents(list: List<RecentPdf>) {
         recents = list

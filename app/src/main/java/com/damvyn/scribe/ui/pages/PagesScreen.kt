@@ -43,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -215,7 +216,7 @@ private fun PageTile(
             .clip(MaterialTheme.shapes.medium)
             .clickable(onClickLabel = stringResource(R.string.open_page, number), onClick = onOpen),
     ) {
-        PageThumbnail(page.uri, Modifier.fillMaxSize())
+        PageThumbnail(page.uri, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         if (busy) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)

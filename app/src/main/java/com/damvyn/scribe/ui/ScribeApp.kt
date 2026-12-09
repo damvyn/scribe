@@ -111,6 +111,9 @@ fun ScribeApp(vm: AppViewModel = viewModel()) {
                 }
             },
             onSharePdf = { pdf -> sharePdf(context, pdf.uri.toUri()) },
+            onRenamePdf = { pdf, name -> vm.renameRecent(pdf.uri, name) },
+            onDeletePdf = { pdf -> vm.deleteRecent(pdf.uri) },
+            onRemovePdf = { pdf -> vm.forgetRecent(pdf.uri) },
         )
         Screen.Camera -> CameraScreen(
             store = vm.store,

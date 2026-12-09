@@ -18,6 +18,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Home: "Recent PDFs" list, with a large round shutter button centered at the bottom and a Gallery button to its left.
 - Flow: Home → Pages (3-column thumbnail grid: page numbers, delete ✕, "Add page" tile, drag to reorder) → Save PDF (file name, page size A4/Letter/Fit to image, color Original / Black & White (requested 2026-12-09), quality Small/Balanced/Best with size estimate, white margins toggle, save location) → Done (Open / Share / Start new PDF).
 - Rounded corners around 14dp, and pill-shaped buttons.
+- App icon "scan frame" (chosen 2026-12-09): a white page inside teal corner brackets on `#121212` (`drawable/ic_launcher_foreground.xml`, kept inside the 66dp safe zone; `ic_launcher_monochrome.xml` for themed icons; `ic_scan_mark.xml` is the same mark without padding, used in Home's empty state).
+- Home: long-press a recent PDF for Rename, Remove from list, or Delete (with confirmation).
+
+## Languages
+
+- English (`values/strings.xml`) and Ukrainian (`values-uk/strings.xml`, added 2026-12-09). Every new string needs both; `StringsTranslationTest` fails on a missing translation or mismatched placeholders. Ukrainian plurals need `one`, `few`, `many` and `other`.
+- No user-visible text in Kotlin code: use string resources and `pluralStringResource` for counts. Format file sizes with `android.text.format.Formatter.formatShortFileSize` (localized units).
 
 ## Commands (Windows)
 
@@ -32,7 +39,7 @@ Use the Gradle wrapper via `.\gradlew.bat` (or `./gradlew` from Git Bash):
 - `adb` is not on PATH: use `$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe`. To screenshot the phone, run `adb exec-out screencap -p > file.png`. If the image is black, the phone is locked; ask the user to unlock it.
 - `compileSdk` must be API 37.2 (`release(37) { minorApiLevel = 2 }`): the current Compose libraries won't build against 37.0.
 - Second test phone: Xiaomi Mi 10 (serial `7c5d4731`, Android 13, real Google Play services, 1080×2340). Use it to test Google's scanner path. When two phones are connected, pass `adb -s <serial>`. On Xiaomi, installing over USB needs Developer options → "Install via USB" turned on, plus tapping Install on the phone. Its automated taps (`input tap`) also need "USB debugging (Security settings)", and even with it on, they were still blocked, so ask the user to do the taps on that phone.
-- First test phone: Android 13 (API 33, the minimum), at 720×1600. Its system UI is in Ukrainian, so the photo picker's buttons are not in English.
+- First test phone: serial `R9HRB07AGFT` (LineageOS GSI with microG), Android 13 (API 33, the minimum), at 720×1600. Its system UI is in Ukrainian, so the photo picker's buttons and the app itself are in Ukrainian. In the picker, only the first two rows (6 images) are test images.
 - Testing on the phone with adb: debug builds take about 5 s to start, so wait before tapping. Test images are in `/sdcard/Pictures/PDFMakerTest/` and show first in the picker; the other photos are the user's own, so don't select them. `input draganddrop x1 y1 x2 y2 1500` does a long-press drag, while `input swipe` and `input motionevent` don't trigger a long press.
 - The test phone's camera app (LineageOS Aperture) doesn't draw the Cancel/Confirm buttons on its review screen. This is why the app has its own camera. To list the app's saved camera photos, run `adb shell run-as com.damvyn.scribe ls files/pages`.
 
@@ -44,6 +51,7 @@ Use the Gradle wrapper via `.\gradlew.bat` (or `./gradlew` from Git Bash):
 - Page detection for our own camera uses OpenCV 5.1 (`pages/DocumentDetector.kt`); the user accepted its ~33 MB size. Contour functions such as `approxPolyDP` and `contourArea` are in `org.opencv.geometry.Geometry` in OpenCV 5, not in `Imgproc`. The straightening is done with Android `Matrix.setPolyToPoly` (`PageProcessor`). The pure corner math is in `pages/Quad.kt` and is unit-tested.
 - `abiFilters` keeps only `arm64-v8a` and `armeabi-v7a`. Add `x86_64` to run on the emulator.
 - App state (the page list and background crop jobs) lives in `ui/AppViewModel.kt` with a `SavedStateHandle`. A `Page` keeps `uri` (shown and used), `source` (the original photo) and `corners` (the crop applied, as normalized `Quad` coordinates), so pages can be re-cropped from the original.
+- Gallery photos and our own camera's photos are auto-cropped in the background (`AppViewModel.addAndAutoCrop`, at most two at a time); a photo with no clear page stays as it is.
 - App-owned photos are referenced as `FileProvider` `content://` URIs (`PageStore`) and deleted on discard or on a fresh start.
 - PDFs are saved to `Downloads/Scribe` through `MediaStore` (`pdf/PdfExporter.kt`), or to a place the user picks with `CreateDocument`. Don't use raw file paths on shared storage. Saved PDFs are remembered in SharedPreferences (`pdf/RecentStore.kt`) for Home's "Recent PDFs".
 - Black & White (`pdf/BlackWhite.kt`) estimates the paper's brightness on a 500 px copy (dilate + median), then marks a pixel as ink when it is below 70% of the paper (`thresholdAgainstPaper`). Don't use a small-window adaptive threshold: it turns bold text into hollow outlines.

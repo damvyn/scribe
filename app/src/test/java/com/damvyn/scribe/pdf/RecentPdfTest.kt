@@ -46,4 +46,14 @@ class RecentPdfTest {
         assertEquals(false, pdf.savedJustNow(pdf.savedAt + 60_000))
         assertEquals(false, pdf.savedJustNow(pdf.savedAt - 1_000)) // clock moved back: not "just now"
     }
+
+    @Test
+    fun renameKeepsPlaceAndOtherEntries() {
+        val list = listOf(pdf(1), pdf(2), pdf(3))
+        val out = RecentPdf.renamed(list, pdf(2).uri, "content://new/2", "Invoice.pdf")
+        assertEquals(listOf(pdf(1).uri, "content://new/2", pdf(3).uri), out.map { it.uri })
+        assertEquals("Invoice.pdf", out[1].name)
+        assertEquals(pdf(2).pages, out[1].pages)
+        assertEquals(list, RecentPdf.renamed(list, "content://missing", "x", "y.pdf"))
+    }
 }

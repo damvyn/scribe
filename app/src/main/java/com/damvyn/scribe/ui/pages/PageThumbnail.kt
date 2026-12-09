@@ -42,7 +42,7 @@ private sealed interface Thumb {
 }
 
 @Composable
-fun PageThumbnail(uri: String, modifier: Modifier = Modifier) {
+fun PageThumbnail(uri: String, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
     val context = LocalContext.current.applicationContext
     val thumb by produceState<Thumb>(thumbnailCache.get(uri)?.let(Thumb::Ready) ?: Thumb.Loading, uri) {
         // produceState keeps the previous image when uri changes, so look up this uri itself.
@@ -59,7 +59,7 @@ fun PageThumbnail(uri: String, modifier: Modifier = Modifier) {
             is Thumb.Ready -> Image(
                 bitmap = t.bitmap,
                 contentDescription = null,
-                contentScale = ContentScale.Crop,
+                contentScale = contentScale,
                 modifier = Modifier.fillMaxSize(),
             )
             Thumb.Failed -> Column(

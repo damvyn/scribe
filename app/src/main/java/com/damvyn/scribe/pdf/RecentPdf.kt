@@ -27,6 +27,10 @@ data class RecentPdf(
         fun decodeAll(text: String?): List<RecentPdf> =
             text.orEmpty().lineSequence().mapNotNull(::decode).toList()
 
+        /** The list with [uri]'s entry renamed (it may also have a new uri); its place is kept. */
+        fun renamed(list: List<RecentPdf>, uri: String, newUri: String, newName: String): List<RecentPdf> =
+            list.map { if (it.uri == uri) it.copy(uri = newUri, name = newName) else it }
+
         /** Newest first, without duplicates, capped at [MAX]. */
         fun add(list: List<RecentPdf>, pdf: RecentPdf): List<RecentPdf> =
             (listOf(pdf) + list.filterNot { it.uri == pdf.uri }).take(MAX)

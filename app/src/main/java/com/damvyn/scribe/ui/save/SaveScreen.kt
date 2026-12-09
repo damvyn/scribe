@@ -1,5 +1,6 @@
 package com.damvyn.scribe.ui.save
 
+import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.compose.foundation.Canvas
@@ -74,7 +75,6 @@ import com.damvyn.scribe.pdf.PdfOptions
 import com.damvyn.scribe.pdf.Quality
 import com.damvyn.scribe.pdf.defaultPdfFileName
 import com.damvyn.scribe.pdf.estimateBytes
-import com.damvyn.scribe.pdf.formatSize
 import com.damvyn.scribe.pdf.sanitizePdfFileName
 import com.damvyn.scribe.ui.ExportState
 import java.time.LocalDate
@@ -161,7 +161,7 @@ fun SaveScreen(
                     }
                     Text(
                         pluralStringResource(R.plurals.pages_count, pageCount, pageCount) + " · " +
-                            stringResource(R.string.about_size, formatSize(estimateBytes(pageCount, options))),
+                            stringResource(R.string.about_size, Formatter.formatShortFileSize(context, estimateBytes(pageCount, options))),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

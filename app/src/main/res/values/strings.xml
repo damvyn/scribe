@@ -74,4 +74,15 @@
         <item quantity="other">%1$d pages</item>
     </plurals>
     <string name="just_now">Just now</string>
+    <string name="rename">Rename</string>
+    <string name="delete">Delete</string>
+    <string name="remove_from_list">Remove from list</string>
+    <string name="rename_title">Rename PDF</string>
+    <string name="cancel">Cancel</string>
+    <string name="delete_title">Delete this PDF?</string>
+    <string name="delete_body">%1$s will be deleted from your phone. This can\'t be undone.</string>
+    <string name="pdf_deleted">PDF deleted</string>
+    <string name="rename_failed">This PDF couldn\'t be renamed. Try renaming it in your Files app.</string>
+    <string name="delete_failed">This PDF couldn\'t be deleted. Try deleting it in your Files app.</string>
+    <string name="pdf_options">Options for %1$s</string>
 </resources>
