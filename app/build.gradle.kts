@@ -81,4 +81,8 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)
+
+    constraints {
+        implementation(libs.guava) { because("33.3.1 has a known vulnerability (Dependabot)") }
+    }
 }

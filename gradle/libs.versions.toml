@@ -11,6 +11,8 @@ mlkitDocScanner = "16.0.0"
 opencv = "5.1.0"
 
 [libraries]
+# Not used directly: raises the version CameraX brings in (Dependabot security alert).
+guava = { group = "com.google.guava", name = "guava", version = "33.7.2-android" }
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-lifecycle-runtime-ktx = { module = "androidx.lifecycle:lifecycle-runtime-ktx", version.ref = "lifecycle" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
