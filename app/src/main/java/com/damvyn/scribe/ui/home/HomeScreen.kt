@@ -150,7 +150,7 @@ private fun EmptyState(modifier: Modifier = Modifier) {
         verticalArrangement = Arrangement.Center,
     ) {
         Icon(
-            painterResource(R.drawable.ic_scan_mark),
+            painterResource(if (com.damvyn.scribe.ui.theme.isLightTheme()) R.drawable.ic_scan_mark_light else R.drawable.ic_scan_mark),
             contentDescription = null,
             tint = androidx.compose.ui.graphics.Color.Unspecified, // keep the mark's own colors
             modifier = Modifier.size(88.dp),

@@ -10,6 +10,7 @@ import android.net.Uri
 import android.provider.Settings
 import android.view.OrientationEventListener
 import android.widget.Toast
+import androidx.core.content.edit
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
 import androidx.camera.core.CameraControl
@@ -97,16 +98,20 @@ fun CameraScreen(
 ) {
     val context = LocalContext.current
     var granted by remember { mutableStateOf(hasCameraPermission(context)) }
-    var asked by rememberSaveable { mutableStateOf(false) }
-    var sawRationale by rememberSaveable { mutableStateOf(false) }
-    var silentDenials by rememberSaveable { mutableIntStateOf(0) }
     fun showRationale() = context.findActivity()
         ?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == true
+    // Blocked on an earlier visit: go straight to "Open settings" instead of a request Android
+    // would refuse without showing anything.
+    val blockedBefore = remember { !granted && !showRationale() && wasCameraBlocked(context) }
+    var asked by rememberSaveable { mutableStateOf(blockedBefore) }
+    var sawRationale by rememberSaveable { mutableStateOf(blockedBefore) }
+    var silentDenials by rememberSaveable { mutableIntStateOf(0) }
     val request = rememberLauncherForActivityResult(RequestPermission()) { allowed ->
         granted = allowed
         asked = true
         if (!allowed) {
             if (showRationale()) sawRationale = true else silentDenials++
+            if (cameraPermissionBlocked(showRationale(), sawRationale, silentDenials)) setCameraBlocked(context, true)
         }
     }
     LaunchedEffect(Unit) {
@@ -115,6 +120,7 @@ fun CameraScreen(
     // Re-check when coming back, e.g. after turning the permission on in Settings.
     LifecycleResumeEffect(Unit) {
         granted = hasCameraPermission(context)
+        if (granted) setCameraBlocked(context, false)
         onPauseOrDispose { }
     }
     // The viewfinder is laid out for portrait; sideways shots are handled via targetRotation.
@@ -122,9 +128,10 @@ fun CameraScreen(
     @SuppressLint("SourceLockedOrientationActivity")
     DisposableEffect(Unit) {
         val activity = context.findActivity()
-        val previous = activity?.requestedOrientation
         activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        onDispose { if (previous != null) activity.requestedOrientation = previous }
+        // Always unlock: the app never locks rotation elsewhere, and a "previous" value read after
+        // Android re-created the screen here would already be this portrait lock.
+        onDispose { activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED }
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -367,3 +374,15 @@ private fun PermissionPrompt(blocked: Boolean, onAllow: () -> Unit, onOpenSettin
 
 private fun hasCameraPermission(context: Context) =
     ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+
+private fun cameraPrefs(context: Context) =
+    context.applicationContext.getSharedPreferences("camera", Context.MODE_PRIVATE)
+
+/** Whether Android stopped showing the camera prompt on an earlier visit (see [cameraPermissionBlocked]). */
+private fun wasCameraBlocked(context: Context) = cameraPrefs(context).getBoolean(KEY_BLOCKED, false)
+
+private fun setCameraBlocked(context: Context, blocked: Boolean) {
+    cameraPrefs(context).edit { putBoolean(KEY_BLOCKED, blocked) }
+}
+
+private const val KEY_BLOCKED = "permission_blocked"

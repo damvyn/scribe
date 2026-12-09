@@ -44,4 +44,26 @@ class AppSettingsTest {
         assertEquals(1f, AppSettings.fromMap(mapOf("darkness" to "7")).defaults.darkness)
         assertEquals(-1f, AppSettings.fromMap(mapOf("darkness" to "-3")).defaults.darkness)
     }
+
+    @Test
+    fun darknessThatIsNotANumberKeepsTheDefault() {
+        val base = PdfOptions().darkness
+        listOf("NaN", "Infinity", "-Infinity").forEach {
+            assertEquals(it, base, AppSettings.fromMap(mapOf("darkness" to it)).defaults.darkness)
+        }
+    }
+
+    @Test
+    fun onlyChangedSettingsAreStored() {
+        assertEquals(emptyMap<String, String>(), AppSettings().changedMap())
+        val s = AppSettings(theme = ThemeChoice.Dark, defaults = PdfOptions(color = ColorMode.BlackWhite))
+        assertEquals(mapOf("theme" to "Dark", "color" to "BlackWhite"), s.changedMap())
+        assertEquals(s, AppSettings.fromMap(s.changedMap()))
+    }
+
+    @Test
+    fun pdfOptionsRoundTripOnTheirOwn() {
+        val o = PdfOptions(PageSize.Letter, ColorMode.Grayscale, Quality.Small, margins = false, darkness = -0.25f)
+        assertEquals(o, pdfOptionsFromMap(o.toMap()))
+    }
 }

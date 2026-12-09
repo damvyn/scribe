@@ -1,3 +1,7 @@
 <resources>
-    <color name="background">#FF121212</color>
+    <!-- Light theme (values-night has the dark one). The app sets its own night mode from
+         Settings → Appearance, so this matches the chosen theme from the first frame. -->
+    <color name="background">#FFFAFAFA</color>
+    <!-- The launcher icon's own background, behind the splash-screen icon in both themes. -->
+    <color name="icon_background">#FF121212</color>
 </resources>

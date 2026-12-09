@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- ic_scan_mark for the light theme: a dark page (its text lines show the light background)
+     inside the darker light-theme teal, since a white page disappears on a white screen. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="48" android:viewportHeight="48">
+    <group android:translateX="-30" android:translateY="-30">
+        <path
+            android:strokeColor="#0F766E" android:strokeWidth="3.6"
+            android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M32.4,41 V34.6 a2.2,2.2 0 0 1 2.2,-2.2 H41 M67,32.4 H73.4 a2.2,2.2 0 0 1 2.2,2.2 V41 M75.6,67 V73.4 a2.2,2.2 0 0 1 -2.2,2.2 H67 M41,75.6 H34.6 a2.2,2.2 0 0 1 -2.2,-2.2 V67" />
+        <path
+            android:fillColor="#3F3F46" android:fillType="evenOdd"
+            android:pathData="M44.8,39 H63.4 a2.2,2.2 0 0 1 2.2,2.2 V67 a2.2,2.2 0 0 1 -2.2,2.2 H44.8 a2.2,2.2 0 0 1 -2.2,-2.2 V41.2 a2.2,2.2 0 0 1 2.2,-2.2 Z M46.9,45 H61.3 V47.2 H46.9 Z M46.9,50.7 H61.3 V52.9 H46.9 Z M46.9,56.5 H56.9 V58.7 H46.9 Z M46.9,62.3 H59.8 V64.5 H46.9 Z" />
+    </group>
+</vector>

@@ -7,6 +7,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 
 private val ScribeColors = darkColorScheme(
@@ -78,6 +79,10 @@ private val ScribeLightColors = lightColorScheme(
     inverseOnSurface = TextPrimary,
     inversePrimary = Accent,
 )
+
+/** True inside the light theme (for the few places that draw differently on a light background). */
+@Composable
+fun isLightTheme(): Boolean = MaterialTheme.colorScheme.background.luminance() > 0.5f
 
 /** Dark by default ("Camera first"); light when chosen in Settings. No dynamic color. */
 @Composable

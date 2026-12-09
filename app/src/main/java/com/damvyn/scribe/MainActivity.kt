@@ -10,11 +10,10 @@ import com.damvyn.scribe.ui.ScribeApp
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Bar icon colors follow the chosen theme (ScribeApp calls enableEdgeToEdge again).
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
-        )
+        // "auto" follows the app's night mode (set from Settings → Appearance), so the bar icons
+        // are right from the first frame; ScribeApp then keeps them in step (e.g. black camera).
+        val bars = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         setContent { ScribeApp() }
     }
 }

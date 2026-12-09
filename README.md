@@ -10,17 +10,17 @@ An Android app that turns photos of documents (from the camera or the photo gall
 
 ## Features
 
-- **Scan with the camera.** On phones with Google Play services, Google's document scanner finds, crops and straightens each page. On other phones, the app's own camera does this with OpenCV.
-- **Pick from the gallery** with the system photo picker (no storage permission needed). Pages in gallery photos are found and cropped automatically, too.
-- **Pages screen.** Reorder pages by long-press and drag, delete them (with undo), add more, and tap a page to adjust its corners.
-- **Save options.**
-  - File name.
-  - Page size: A4, Letter or Fit to image.
-  - Color: Original, or scanner-style Black & White.
+- **Scan with the camera.** Scribe's own camera finds, crops and straightens each page with OpenCV. On phones with Google Play services you can switch to Google's document scanner in Settings.
+- **Pick from the gallery** with the system photo picker (no storage permission needed). Photos of paper on a background are cropped to the page automatically; flat scans are left as they are.
+- **Pages screen.** Reorder pages by long-press and drag, rotate or delete them, tap a page to adjust its corners, and add more with the Camera and Gallery buttons at the bottom.
+- **Save screen.**
+  - A full preview of every page as it will look in the PDF, with pinch and double-tap zoom. Tap a page to rotate it or edit its edges.
+  - Page size: A4, Letter or Fit to image, with or without white margins.
+  - Color: Original, Grayscale or scanner-style Black & White, with a lighter ↔ darker slider.
   - Quality: Small, Balanced or Best, with a size estimate.
-  - White margins on or off.
-  - A preview of page 1 as it will print.
-- **Saving.** PDFs go to `Downloads/Scribe`, or anywhere you choose. You can open or share them afterwards. Home lists your recent PDFs; long-press one to rename, delete, or remove it from the list.
+  - File name and save location.
+- **Saving.** PDFs go to `Downloads/Scribe`, or anywhere you choose. You can open or share them afterwards, or go back, fix a page and save again. Home lists your recent PDFs; long-press one to rename, delete, or remove it from the list.
+- **Settings** (gear on Home): which camera to use, light / dark / system theme, and the default page, color and quality options for new PDFs.
 
 - **Languages:** English and Ukrainian (follows the phone's language).
 
@@ -32,7 +32,7 @@ Download `scribe-<version>.apk` from [Releases](https://github.com/damvyn/scribe
 
 ## Tech
 
-- Kotlin and Jetpack Compose, single activity, dark "Camera first" theme.
+- Kotlin and Jetpack Compose, single activity, "Camera first" design with light and dark themes.
 - CameraX for the built-in camera, and the ML Kit Document Scanner.
 - OpenCV 5.1 for page detection and black & white conversion.
 - An app-owned minimal PDF writer: JPEG pages for color, 1-bit pages for black & white. There is no PDF library.

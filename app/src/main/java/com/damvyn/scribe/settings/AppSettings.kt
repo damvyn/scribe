@@ -22,44 +22,60 @@ data class AppSettings(
     val theme: ThemeChoice = ThemeChoice.System,
     val defaults: PdfOptions = PdfOptions(),
 ) {
-    fun toMap(): Map<String, String> = mapOf(
-        CAMERA to camera.name,
-        THEME to theme.name,
-        PAGE_SIZE to defaults.pageSize.name,
-        MARGINS to defaults.margins.toString(),
-        COLOR to defaults.color.name,
-        DARKNESS to defaults.darkness.toString(),
-        QUALITY to defaults.quality.name,
-    )
+    fun toMap(): Map<String, String> = mapOf(CAMERA to camera.name, THEME to theme.name) + defaults.toMap()
+
+    /**
+     * Only the settings that differ from the app's own defaults. Storing just these means a
+     * better default in a later version still reaches users who never changed that setting.
+     */
+    fun changedMap(): Map<String, String> {
+        val base = AppSettings().toMap()
+        return toMap().filter { (key, value) -> base[key] != value }
+    }
 
     companion object {
         private const val CAMERA = "camera"
         private const val THEME = "theme"
-        private const val PAGE_SIZE = "page_size"
-        private const val MARGINS = "margins"
-        private const val COLOR = "color"
-        private const val DARKNESS = "darkness"
-        private const val QUALITY = "quality"
 
         /** Reads settings back; anything missing or unknown (e.g. from an older version) keeps its default. */
         fun fromMap(map: Map<String, String?>): AppSettings {
             val base = AppSettings()
-            val pdf = base.defaults
             return AppSettings(
                 camera = enumOr(map[CAMERA], base.camera),
                 theme = enumOr(map[THEME], base.theme),
-                defaults = PdfOptions(
-                    pageSize = enumOr(map[PAGE_SIZE], pdf.pageSize),
-                    color = enumOr(map[COLOR], pdf.color),
-                    quality = enumOr(map[QUALITY], pdf.quality),
-                    margins = map[MARGINS]?.toBooleanStrictOrNull() ?: pdf.margins,
-                    darkness = map[DARKNESS]?.toFloatOrNull()?.coerceIn(-1f, 1f) ?: pdf.darkness,
-                ),
+                defaults = pdfOptionsFromMap(map),
             )
         }
-
-        private inline fun <reified E : Enum<E>> enumOr(name: String?, fallback: E): E =
-            enumValues<E>().firstOrNull { it.name == name } ?: fallback
     }
 }
 
+private const val PAGE_SIZE = "page_size"
+private const val MARGINS = "margins"
+private const val COLOR = "color"
+private const val DARKNESS = "darkness"
+private const val QUALITY = "quality"
+
+/** PDF options as text: used for the Settings defaults and to keep a PDF in progress. */
+fun PdfOptions.toMap(): Map<String, String> = mapOf(
+    PAGE_SIZE to pageSize.name,
+    MARGINS to margins.toString(),
+    COLOR to color.name,
+    DARKNESS to darkness.toString(),
+    QUALITY to quality.name,
+)
+
+/** Reads [toMap] back; anything missing, unknown or out of range keeps its default. */
+fun pdfOptionsFromMap(map: Map<String, String?>): PdfOptions {
+    val base = PdfOptions()
+    return PdfOptions(
+        pageSize = enumOr(map[PAGE_SIZE], base.pageSize),
+        color = enumOr(map[COLOR], base.color),
+        quality = enumOr(map[QUALITY], base.quality),
+        margins = map[MARGINS]?.toBooleanStrictOrNull() ?: base.margins,
+        // "NaN" parses as a float but would break the slider and the B&W threshold.
+        darkness = map[DARKNESS]?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(-1f, 1f) ?: base.darkness,
+    )
+}
+
+private inline fun <reified E : Enum<E>> enumOr(name: String?, fallback: E): E =
+    enumValues<E>().firstOrNull { it.name == name } ?: fallback

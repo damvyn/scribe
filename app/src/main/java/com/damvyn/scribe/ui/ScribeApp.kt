@@ -9,9 +9,10 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.ComponentActivity
-import androidx.activity.SystemBarStyle
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,11 +60,17 @@ fun ScribeApp(vm: AppViewModel = viewModel()) {
     }
     // The camera is always black, whatever the theme.
     val darkScreen = dark || screen == Screen.Camera
-    val activity = LocalContext.current.findActivity() as? ComponentActivity
-    LaunchedEffect(darkScreen) {
-        val bars = if (darkScreen) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
-        else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
-        activity?.enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+    val window = (LocalContext.current.findActivity() as? ComponentActivity)?.window
+    val view = LocalView.current
+    // Bar icons: light on dark screens, dark on light ones. Set on every recomposition (not once
+    // through enableEdgeToEdge), so nothing Android re-applies later can leave them the wrong color.
+    SideEffect {
+        if (window != null) {
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !darkScreen
+                isAppearanceLightNavigationBars = !darkScreen
+            }
+        }
     }
     ScribeTheme(dark = darkScreen) { ScribeScreens(vm, screenState) }
 }
@@ -115,7 +122,13 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
         }
     }
     fun leavePages() {
-        if (pages.isEmpty()) screen = Screen.Home else confirmDiscard = true
+        if (pages.isEmpty()) {
+            // Nothing to lose, but reset the Save options and file name for the next PDF.
+            vm.discard()
+            screen = Screen.Home
+        } else {
+            confirmDiscard = true
+        }
     }
     BackHandler(enabled = screen == Screen.Pages) { leavePages() }
     BackHandler(enabled = screen == Screen.Settings) { screen = Screen.Home }
@@ -225,7 +238,9 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
                     },
                 )
             } else {
-                LaunchedEffect(Unit) { screen = Screen.Home }
+                // Android closed the app on this screen: the pages are still kept (until Finish),
+                // so show them rather than Home, where a new scan would add to them unseen.
+                LaunchedEffect(Unit) { screen = if (pages.isEmpty()) Screen.Home else Screen.Pages }
             }
         }
     }

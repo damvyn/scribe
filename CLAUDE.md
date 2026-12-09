@@ -12,7 +12,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## UI style ("Camera first", chosen 2026-12-09)
 
-- Dark theme by default (Settings → Appearance also offers System / Light; light colors in `ui/theme/Color.kt`, teal darkened to `#0D9488`; the camera stays black): background `#121212`, surfaces `#1E1E1E` / `#2A2A2A`, text `#F5F5F5`, secondary text `#A1A1AA`.
+- Theme follows the phone by default (Settings → Appearance: System / Light / Dark, chosen 2026-12-09). The app passes the choice to Android (`UiModeManager.setApplicationNightMode`), so the startup background (`values` / `values-night` colors) already matches. Light colors are in `ui/theme/Color.kt` (teal darkened to `#0F766E` for AA contrast with white text; selected chips are solid teal; `isLightTheme()` for the few light-only tweaks, e.g. `ic_scan_mark_light`). The camera stays black. Dark colors: background `#121212`, surfaces `#1E1E1E` / `#2A2A2A`, text `#F5F5F5`, secondary text `#A1A1AA`.
 - Teal accent `#2DD4BF`, with `#042F2E` for content on the accent. Selected/soft state: `#134E4A` background, `#CCFBF1` text.
 - Camera: black full-screen view with a 3:4 viewfinder, a page-count pill, the last page's thumbnail on the left, the teal shutter in the center, and a Done button on the right.
 - Home: "Recent PDFs" list, with a large round shutter button centered at the bottom and a Gallery button to its left.

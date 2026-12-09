@@ -2,6 +2,8 @@ package com.damvyn.scribe.ui
 
 import androidx.core.net.toUri
 import android.app.Application
+import android.app.UiModeManager
+import com.damvyn.scribe.settings.ThemeChoice
 import android.net.Uri
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -10,6 +12,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import com.damvyn.scribe.settings.AppSettings
 import com.damvyn.scribe.settings.SettingsStore
+import com.damvyn.scribe.settings.pdfOptionsFromMap
+import com.damvyn.scribe.settings.toMap
 import androidx.lifecycle.viewModelScope
 import com.damvyn.scribe.R
 import com.damvyn.scribe.pages.PageList
@@ -63,13 +67,33 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     var settings by mutableStateOf(settingsStore.load())
         private set
 
-    /** Save screen settings, kept while the user goes back to edit and saves again. */
-    var options by mutableStateOf(settings.defaults)
+    private var optionsState by mutableStateOf(
+        saved.get<HashMap<String, String>>(KEY_OPTIONS)?.let { pdfOptionsFromMap(it) } ?: settings.defaults,
+    )
+
+    /**
+     * Save screen settings, kept while the user goes back to edit and saves again. Saved with the
+     * page list, so they also survive Android closing the app in the background.
+     */
+    var options: PdfOptions
+        get() = optionsState
+        set(value) {
+            optionsState = value
+            saved[KEY_OPTIONS] = HashMap(value.toMap())
+        }
+
+    private var fileNameState by mutableStateOf(saved.get<String>(KEY_FILE_NAME))
 
     /** The file name typed on the Save screen; null until then (a dated default is used). */
-    var fileName by mutableStateOf<String?>(null)
+    var fileName: String?
+        get() = fileNameState
+        set(value) {
+            fileNameState = value
+            saved[KEY_FILE_NAME] = value
+        }
 
     init {
+        applyNightMode(settings.theme)
         // Leftover photos from an earlier session with no PDF in progress.
         if (pages.isEmpty()) store.clearAll()
         // Forget PDFs the user has deleted since.
@@ -184,13 +208,14 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     /** Done screen → Finish: the PDF is saved; free the photos and start fresh next time. */
     fun finish() {
         export = ExportState.Idle
-        fileName = null
         discard()
     }
 
     fun updateSettings(new: AppSettings) {
+        val themeChanged = new.theme != settings.theme
         settings = new
         settingsStore.save(new)
+        if (themeChanged) applyNightMode(new.theme)
         // A PDF already in progress keeps what the user chose for it; otherwise start from the new defaults.
         if (pages.isEmpty()) options = new.defaults
     }
@@ -232,10 +257,26 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         recentStore.save(list)
     }
 
+    /** Drops the PDF in progress: its pages, its Save options and its file name. */
     fun discard() {
         options = settings.defaults
+        fileName = null
         updatePages(PageList())
         store.clearAll()
+    }
+
+    /**
+     * Tells Android the app's own light/dark choice. Android remembers it, so the startup screen
+     * and window background (values / values-night) match the theme before Compose draws.
+     */
+    private fun applyNightMode(theme: ThemeChoice) {
+        val mode = when (theme) {
+            ThemeChoice.System -> UiModeManager.MODE_NIGHT_AUTO
+            ThemeChoice.Light -> UiModeManager.MODE_NIGHT_NO
+            ThemeChoice.Dark -> UiModeManager.MODE_NIGHT_YES
+        }
+        val uiMode = getApplication<Application>().getSystemService(UiModeManager::class.java)
+        uiMode?.setApplicationNightMode(mode)
     }
 
     private fun deleteCrop(uri: String, source: String) {
@@ -255,6 +296,8 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     private companion object {
         const val KEY_PAGES = "pages"
+        const val KEY_OPTIONS = "options"
+        const val KEY_FILE_NAME = "file_name"
     }
 }
 

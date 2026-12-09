@@ -49,6 +49,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import com.damvyn.scribe.ui.theme.isLightTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -404,7 +405,12 @@ private fun PageSheet(page: Page, index: Int, count: Int, options: PdfOptions, c
                 )
             }
         }
-        if (active) Box(Modifier.fillMaxSize().border(5.dp, ActiveOutline))
+        if (active) {
+            Box(Modifier.fillMaxSize().border(5.dp, ActiveOutline))
+        } else if (isLightTheme()) {
+            // White pages on a near-white background need a thin edge to stay apart.
+            Box(Modifier.fillMaxSize().border(1.dp, MaterialTheme.colorScheme.outlineVariant))
+        }
         if (loading) CircularProgressIndicator(Modifier.size(28.dp))
     }
 }
@@ -436,6 +442,12 @@ internal fun Chips(content: @Composable () -> Unit) {
 
 @Composable
 internal fun Choice(selected: Boolean, label: Int, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    // Light theme: the selected chip is solid teal with white text, so it stands out by
+    // brightness too (not only by hue), and the others get a clearly visible outline.
+    val light = isLightTheme()
+    val fill = if (light) colors.primary else colors.primaryContainer
+    val onFill = if (light) colors.onPrimary else colors.onPrimaryContainer
     FilterChip(
         selected = selected,
         onClick = onClick,
@@ -443,10 +455,15 @@ internal fun Choice(selected: Boolean, label: Int, onClick: () -> Unit) {
         label = { Text(stringResource(label), maxLines = 1) },
         shape = CircleShape,
         colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            selectedContainerColor = fill,
+            selectedLabelColor = onFill,
+            selectedLeadingIconColor = onFill,
         ),
+        border = if (light) {
+            FilterChipDefaults.filterChipBorder(enabled = true, selected = selected, borderColor = colors.outline)
+        } else {
+            FilterChipDefaults.filterChipBorder(enabled = true, selected = selected)
+        },
     )
 }
 
