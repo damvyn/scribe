@@ -62,7 +62,7 @@ fun SettingsScreen(settings: AppSettings, onChange: (AppSettings) -> Unit) {
 
             Section(R.string.pdf_defaults)
             Hint(R.string.pdf_defaults_hint)
-            Label(R.string.tab_page)
+            Label(R.string.tab_size)
             PageSizeChoice(pdf.pageSize) { s -> setPdf { copy(pageSize = s) } }
             SwitchRow(R.string.margins, pdf.margins, { m -> setPdf { copy(margins = m) } })
             Label(R.string.color)

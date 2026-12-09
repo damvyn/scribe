@@ -49,8 +49,8 @@ import com.damvyn.scribe.ui.pages.rememberGridReorderState
 import com.damvyn.scribe.ui.pages.reorderableItem
 
 /**
- * Every page as a small thumbnail in one row: tap to show it in the preview (it becomes the active
- * page), hold and drag to reorder. Camera and Gallery tiles at the end add pages.
+ * The Page tab: Camera and Gallery tiles that add pages, then every page as a small thumbnail in
+ * one row: tap to show it in the preview (it becomes the active page), hold and drag to reorder.
  */
 @Composable
 internal fun PageStrip(
@@ -64,17 +64,21 @@ internal fun PageStrip(
     onGallery: () -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
-    val reorder = rememberGridReorderState(state, pages.size, onMove)
+    // Grid indexes count the two add tiles first; the page list doesn't.
+    val reorder = rememberGridReorderState(state, pages.size, STRIP_ADD_TILES) { from, to -> onMove(from - STRIP_ADD_TILES, to - STRIP_ADD_TILES) }
     LazyHorizontalGrid(
         rows = GridCells.Fixed(1),
         state = state,
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT),
     ) {
+        item(key = "camera") { AddTile(R.drawable.ic_camera, R.string.camera, onCamera) }
+        item(key = "gallery") { AddTile(R.drawable.ic_gallery, R.string.gallery, onGallery) }
         itemsIndexed(pages, key = { _, page -> page.id }) { index, page ->
-            val dragging = reorder.draggingIndex == index
-            val currentIndex by rememberUpdatedState(index)
+            val gridIndex = index + STRIP_ADD_TILES
+            val dragging = reorder.draggingIndex == gridIndex
+            val currentIndex by rememberUpdatedState(gridIndex)
             StripTile(
                 page = page,
                 number = index + 1,
@@ -85,7 +89,7 @@ internal fun PageStrip(
                 modifier = Modifier
                     .zIndex(if (dragging) 1f else 0f)
                     .graphicsLayer {
-                        val d = reorder.displacement(index)
+                        val d = reorder.displacement(gridIndex)
                         translationX = d.x
                         translationY = d.y
                         val scale = if (dragging) 1.08f else 1f
@@ -98,12 +102,13 @@ internal fun PageStrip(
                     },
             )
         }
-        item(key = "camera") { AddTile(R.drawable.ic_camera, R.string.camera, onCamera) }
-        item(key = "gallery") { AddTile(R.drawable.ic_gallery, R.string.gallery, onGallery) }
     }
 }
 
-private val STRIP_HEIGHT = 84.dp
+/** Camera and Gallery come before the pages. */
+internal const val STRIP_ADD_TILES = 2
+
+private val STRIP_HEIGHT = 96.dp
 
 @Composable
 private fun StripTile(page: Page, number: Int, active: Boolean, busy: Boolean, onClick: () -> Unit, modifier: Modifier) {

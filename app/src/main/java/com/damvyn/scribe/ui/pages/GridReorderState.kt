@@ -20,8 +20,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toOffset
 
 /**
- * Long-press-and-drag reordering for a LazyVerticalGrid. Only items with index < [movableCount]
- * can be dragged or swapped with (so trailing items like "Add page" stay put).
+ * Long-press-and-drag reordering for a lazy grid (vertical or horizontal). Only the [movableCount]
+ * items starting at index [firstMovable] can be dragged or swapped with, so items before or after
+ * them (like "Add page" tiles) stay put. Indexes here are the grid's own item indexes.
  *
  * All positions are in the grid's layout-info space (the same space as LazyGridItemInfo.offset).
  */
@@ -29,6 +30,7 @@ import androidx.compose.ui.unit.toOffset
 class GridReorderState internal constructor(
     val gridState: LazyGridState,
     private val movableCount: State<Int>,
+    private val firstMovable: Int,
     private val onMove: State<(Int, Int) -> Unit>,
     private val edgePx: Float,
 ) {
@@ -47,7 +49,7 @@ class GridReorderState internal constructor(
     /** [local] is the touch position inside the item. */
     internal fun start(index: Int, local: Offset): Boolean {
         val info = itemInfo(index) ?: return false
-        if (index >= movableCount.value) return false
+        if (!movable(index)) return false
         draggingIndex = index
         grab = local
         pointer = info.offset.toOffset() + local
@@ -59,13 +61,15 @@ class GridReorderState internal constructor(
         pointer += delta
         autoScroll()
         val target = itemAt(pointer) ?: return
-        if (target.index != from && target.index < movableCount.value) {
+        if (target.index != from && movable(target.index)) {
             // Keep the grid from jumping when the first visible item moves.
             gridState.requestScrollToItem(gridState.firstVisibleItemIndex, gridState.firstVisibleItemScrollOffset)
             onMove.value(from, target.index)
             draggingIndex = target.index
         }
     }
+
+    private fun movable(index: Int) = index >= firstMovable && index < firstMovable + movableCount.value
 
     internal fun end() {
         draggingIndex = null
@@ -99,12 +103,13 @@ class GridReorderState internal constructor(
 fun rememberGridReorderState(
     gridState: LazyGridState,
     movableCount: Int,
+    firstMovable: Int = 0,
     onMove: (from: Int, to: Int) -> Unit,
 ): GridReorderState {
     val count = rememberUpdatedState(movableCount)
     val move = rememberUpdatedState(onMove)
     val edge = with(LocalDensity.current) { 64.dp.toPx() }
-    return remember(gridState) { GridReorderState(gridState, count, move, edge) }
+    return remember(gridState, firstMovable) { GridReorderState(gridState, count, firstMovable, move, edge) }
 }
 
 /**

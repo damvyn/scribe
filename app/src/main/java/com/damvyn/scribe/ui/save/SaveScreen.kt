@@ -65,7 +65,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.SecondaryScrollableTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -115,7 +115,7 @@ import java.time.LocalDate
 import kotlin.math.roundToInt
 
 private enum class SaveTab(val label: Int) {
-    Page(R.string.tab_page), Color(R.string.color), Adjust(R.string.tab_adjust), Quality(R.string.quality), SaveTo(R.string.tab_save),
+    Page(R.string.tab_page), Size(R.string.tab_size), Color(R.string.color), Adjust(R.string.tab_adjust), Quality(R.string.quality), SaveTo(R.string.tab_save),
 }
 
 /**
@@ -170,12 +170,14 @@ fun SaveScreen(
     }
     LaunchedEffect(currentPage) { onPreviewPageChange(currentPage) }
     // Keep the active page's thumbnail in view (after a tap in the preview, a move, a delete).
-    LaunchedEffect(currentPage, pages.size) {
+    LaunchedEffect(currentPage, pages.size, tab) {
+        if (tab != SaveTab.Page || pages.isEmpty()) return@LaunchedEffect
+        val item = currentPage + STRIP_ADD_TILES
         val info = stripState.layoutInfo
         val shown = info.visibleItemsInfo.any {
-            it.index == currentPage && it.offset.x >= 0 && it.offset.x + it.size.width <= info.viewportEndOffset
+            it.index == item && it.offset.x >= 0 && it.offset.x + it.size.width <= info.viewportEndOffset
         }
-        if (!shown && pages.isNotEmpty()) stripState.animateScrollToItem(currentPage)
+        if (!shown) stripState.animateScrollToItem(item)
     }
     fun select(index: Int) {
         pages.getOrNull(index)?.let { activeId = it.id }
@@ -220,23 +222,15 @@ fun SaveScreen(
                 }
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
             }
-            PageStrip(
-                pages = pages,
-                current = currentPage,
-                processing = processing,
-                state = stripState,
-                onSelect = ::select,
-                onMove = onMovePage,
-                onCamera = onCamera,
-                onGallery = onGallery,
-            )
-            SecondaryTabRow(
+            // More tabs than fit a narrow screen: the row scrolls sideways.
+            SecondaryScrollableTabRow(
                 selectedTabIndex = tab.ordinal,
                 containerColor = MaterialTheme.colorScheme.background,
+                edgePadding = 0.dp,
+                minTabWidth = 72.dp,
                 modifier = Modifier.padding(top = 6.dp),
             ) {
                 SaveTab.entries.forEach { t ->
-                    // Five tabs on a 360 dp screen: no extra side padding, so "Сторінка" still fits.
                     Tab(
                         selected = tab == t,
                         onClick = { tab = t },
@@ -247,7 +241,7 @@ fun SaveScreen(
                             stringResource(t.label),
                             style = MaterialTheme.typography.labelLarge,
                             maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 2.dp, vertical = 14.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
                         )
                     }
                 }
@@ -256,7 +250,18 @@ fun SaveScreen(
             // Adjust has more: it scrolls inside a fixed height instead of taking the preview's space.
             Box(Modifier.fillMaxWidth().animateContentSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
                 when (tab) {
-                    SaveTab.Page -> Column {
+                    // Every page as a thumbnail, after the Camera and Gallery tiles that add pages.
+                    SaveTab.Page -> PageStrip(
+                        pages = pages,
+                        current = currentPage,
+                        processing = processing,
+                        state = stripState,
+                        onSelect = ::select,
+                        onMove = onMovePage,
+                        onCamera = onCamera,
+                        onGallery = onGallery,
+                    )
+                    SaveTab.Size -> Column {
                         PageSizeChoice(options.pageSize) { s -> set { copy(pageSize = s) } }
                         SwitchRow(R.string.margins, options.margins, { m -> set { copy(margins = m) } }, modifier = Modifier.padding(top = 4.dp))
                     }
