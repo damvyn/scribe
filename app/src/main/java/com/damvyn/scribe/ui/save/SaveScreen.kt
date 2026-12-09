@@ -1,38 +1,41 @@
 package com.damvyn.scribe.ui.save
 
+import android.net.Uri
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableFloatStateOf
-import com.damvyn.scribe.pages.Page
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
-import com.damvyn.scribe.pdf.placeImage
-import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,7 +43,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -50,29 +53,41 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.damvyn.scribe.R
+import com.damvyn.scribe.pages.Page
 import com.damvyn.scribe.pdf.ColorMode
 import com.damvyn.scribe.pdf.PageSize
 import com.damvyn.scribe.pdf.PdfExporter
@@ -80,11 +95,18 @@ import com.damvyn.scribe.pdf.PdfOptions
 import com.damvyn.scribe.pdf.Quality
 import com.damvyn.scribe.pdf.defaultPdfFileName
 import com.damvyn.scribe.pdf.estimateBytes
+import com.damvyn.scribe.pdf.placeImage
 import com.damvyn.scribe.pdf.sanitizePdfFileName
 import com.damvyn.scribe.ui.ExportState
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
-@OptIn(ExperimentalLayoutApi::class)
+private enum class SaveTab(val label: Int) { Page(R.string.tab_page), Color(R.string.color), Quality(R.string.quality), SaveTo(R.string.tab_save) }
+
+/**
+ * Save PDF: a large, zoomable preview of every page as it will print, settings in tabs below it
+ * (every change shows in the preview), and Save PDF always visible.
+ */
 @Composable
 fun SaveScreen(
     pages: List<Page>,
@@ -93,118 +115,111 @@ fun SaveScreen(
     fileName: String?,
     onFileNameChange: (String) -> Unit,
     export: ExportState,
-    onSave: (PdfOptions, fileName: String, target: android.net.Uri?) -> Unit,
+    onSave: (PdfOptions, fileName: String, target: Uri?) -> Unit,
     onOpenPage: (Long) -> Unit,
     onRotatePage: (Long) -> Unit,
-    onBack: () -> Unit,
     previewPage: Int = 0,
     onPreviewPageChange: (Int) -> Unit = {},
 ) {
-    val context = LocalContext.current
     val defaultName = remember { defaultPdfFileName(LocalDate.now()) }
     val name = fileName ?: defaultName.removeSuffix(".pdf")
-    val pageCount = pages.size
-    val pageSize = options.pageSize
-    val color = options.color
-    val quality = options.quality
-    val margins = options.margins
-    fun set(change: PdfOptions.() -> PdfOptions) = onOptionsChange(options.change())
     val pdfName = sanitizePdfFileName(name, defaultName)
     val working = export as? ExportState.Working
+    var tab by rememberSaveable { mutableStateOf(SaveTab.Page) }
+    fun set(change: PdfOptions.() -> PdfOptions) = onOptionsChange(options.change())
 
     val chooseLocation = rememberLauncherForActivityResult(CreateDocument("application/pdf")) { uri ->
         if (uri != null) onSave(options, pdfName, uri)
     }
+    val listState = rememberLazyListState(initialFirstVisibleItemIndex = previewPage.coerceIn(0, maxOf(0, pages.size - 1)))
+    // The page in the middle of the view: shown as "2 / 6" and remembered for coming back.
+    val currentPage by remember {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val middle = (info.viewportStartOffset + info.viewportEndOffset) / 2
+            info.visibleItemsInfo.firstOrNull { middle in it.offset..(it.offset + it.size) }?.index
+                ?: listState.firstVisibleItemIndex
+        }
+    }
+    LaunchedEffect(currentPage) { onPreviewPageChange(currentPage) }
 
-    Box(Modifier.fillMaxSize()) {
-        Scaffold(
-            topBar = {
-                Row(
-                    Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = onBack, enabled = working == null) {
-                        Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-                    }
-                    Text(stringResource(R.string.save_title), style = MaterialTheme.typography.titleLarge)
-                }
-            },
-            bottomBar = {
-                Button(
-                    onClick = { onSave(options, pdfName, null) },
-                    enabled = working == null,
-                    shape = CircleShape,
-                    contentPadding = PaddingValues(vertical = 16.dp),
-                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
-                ) {
-                    Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.save_pdf), style = MaterialTheme.typography.titleSmall)
-                }
-            },
-        ) { padding ->
-            Column(
-                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp),
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding()) {
+            DocumentPreview(
+                pages, options, listState,
+                onOpenPage = onOpenPage,
+                onRotatePage = onRotatePage,
+                pageCounter = if (pages.isNotEmpty()) stringResource(R.string.page_counter, currentPage + 1, pages.size) else null,
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
+            SecondaryTabRow(
+                selectedTabIndex = tab.ordinal,
+                containerColor = MaterialTheme.colorScheme.background,
+                modifier = Modifier.padding(top = 6.dp),
             ) {
-                Previews(pages, options, onOpenPage, onRotatePage, previewPage, onPreviewPageChange)
-                // Right under the preview, so the effect of a color or darkness change is visible.
-                Column {
-                    Section(stringResource(R.string.color)) {
-                        Choice(color == ColorMode.Original, R.string.color_original) { set { copy(color = ColorMode.Original) } }
-                        Choice(color == ColorMode.Grayscale, R.string.color_gray) { set { copy(color = ColorMode.Grayscale) } }
-                        Choice(color == ColorMode.BlackWhite, R.string.color_bw) { set { copy(color = ColorMode.BlackWhite) } }
-                    }
-                    if (color != ColorMode.Original) {
-                        DarknessSlider(options.darkness) { set { copy(darkness = it) } }
-                    }
-                }
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = onFileNameChange,
-                    label = { Text(stringResource(R.string.file_name)) },
-                    suffix = { Text(".pdf") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                Section(stringResource(R.string.page_size)) {
-                    Choice(pageSize == PageSize.A4, R.string.size_a4) { set { copy(pageSize = PageSize.A4) } }
-                    Choice(pageSize == PageSize.Letter, R.string.size_letter) { set { copy(pageSize = PageSize.Letter) } }
-                    Choice(pageSize == PageSize.FitToImage, R.string.size_fit) { set { copy(pageSize = PageSize.FitToImage) } }
-                }
-                Column {
-                    Section(stringResource(R.string.quality)) {
-                        Choice(quality == Quality.Small, R.string.quality_small) { set { copy(quality = Quality.Small) } }
-                        Choice(quality == Quality.Balanced, R.string.quality_balanced) { set { copy(quality = Quality.Balanced) } }
-                        Choice(quality == Quality.Best, R.string.quality_best) { set { copy(quality = Quality.Best) } }
-                    }
-                    Text(
-                        pluralStringResource(R.plurals.pages_count, pageCount, pageCount) + " · " +
-                            stringResource(R.string.about_size, Formatter.formatShortFileSize(context, estimateBytes(pageCount, options))),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                SaveTab.entries.forEach { t ->
+                    Tab(
+                        selected = tab == t,
+                        onClick = { tab = t },
+                        text = { Text(stringResource(t.label), maxLines = 1) },
+                        selectedContentColor = MaterialTheme.colorScheme.primary,
+                        unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Row(
-                    Modifier.fillMaxWidth().clickable { set { copy(margins = !margins) } },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(stringResource(R.string.margins), Modifier.weight(1f))
-                    Switch(checked = margins, onCheckedChange = { on -> set { copy(margins = on) } })
-                }
-                Column {
-                    Label(stringResource(R.string.save_to))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.downloads_folder), Modifier.weight(1f))
-                        TextButton(onClick = { chooseLocation.launch(pdfName) }, enabled = working == null) {
-                            Text(stringResource(R.string.choose_location))
+            }
+            // Each tab is one compact row (Color adds the slider when it applies); the preview gets the rest.
+            Box(Modifier.fillMaxWidth().animateContentSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                when (tab) {
+                    SaveTab.Page -> Chips {
+                        Choice(options.pageSize == PageSize.A4, R.string.size_a4) { set { copy(pageSize = PageSize.A4) } }
+                        Choice(options.pageSize == PageSize.Letter, R.string.size_letter) { set { copy(pageSize = PageSize.Letter) } }
+                        Choice(options.pageSize == PageSize.FitToImage, R.string.size_fit) { set { copy(pageSize = PageSize.FitToImage) } }
+                        Choice(options.margins, R.string.margins) { set { copy(margins = !margins) } }
+                    }
+                    SaveTab.Color -> Column {
+                        Chips {
+                            Choice(options.color == ColorMode.Original, R.string.color_original) { set { copy(color = ColorMode.Original) } }
+                            Choice(options.color == ColorMode.Grayscale, R.string.color_gray) { set { copy(color = ColorMode.Grayscale) } }
+                            Choice(options.color == ColorMode.BlackWhite, R.string.color_bw) { set { copy(color = ColorMode.BlackWhite) } }
+                        }
+                        if (options.color != ColorMode.Original) {
+                            DarknessSlider(options.darkness) { set { copy(darkness = it) } }
+                        }
+                    }
+                    SaveTab.Quality -> Chips {
+                        Choice(options.quality == Quality.Small, R.string.quality_small) { set { copy(quality = Quality.Small) } }
+                        Choice(options.quality == Quality.Balanced, R.string.quality_balanced) { set { copy(quality = Quality.Balanced) } }
+                        Choice(options.quality == Quality.Best, R.string.quality_best) { set { copy(quality = Quality.Best) } }
+                    }
+                    SaveTab.SaveTo -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(
+                            value = name,
+                            onValueChange = onFileNameChange,
+                            label = { Text(stringResource(R.string.file_name)) },
+                            suffix = { Text(".pdf") },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                            modifier = Modifier.weight(1f),
+                        )
+                        // Saves to Downloads › Scribe by default; this picks another place and saves there.
+                        IconButton(onClick = { chooseLocation.launch(pdfName) }, enabled = working == null, modifier = Modifier.padding(start = 4.dp)) {
+                            Icon(painterResource(R.drawable.ic_folder), stringResource(R.string.choose_location))
                         }
                     }
                 }
-                Spacer(Modifier.height(8.dp))
+            }
+            Button(
+                onClick = { onSave(options, pdfName, null) },
+                enabled = working == null && pages.isNotEmpty(),
+                shape = CircleShape,
+                contentPadding = PaddingValues(vertical = 16.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 14.dp),
+            ) {
+                Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                // The size estimate rides on the button, so it is visible whatever tab is open.
+                val size = Formatter.formatShortFileSize(LocalContext.current, estimateBytes(pages.size, options))
+                Text(stringResource(R.string.save_pdf_size, size), style = MaterialTheme.typography.titleSmall, maxLines = 1)
             }
         }
         if (working != null) Progress(working)
@@ -212,85 +227,159 @@ fun SaveScreen(
 }
 
 /**
- * Every page as it will print, one at a time (swipe): a white sheet in the chosen page size, with
- * the image placed by the same [placeImage] math the PDF uses, in the chosen color and filter, at
- * the PDF's own resolution. Tap a page (or Edit edges) to re-crop it; Rotate turns it.
+ * The pages as a document, one under the other, each exactly as it will print. Pinch zooms the
+ * whole document around the fingers; while zoomed, scroll down as usual for the next pages and
+ * drag sideways to move across. Double-tap zooms in on a spot, or back out. Each page has a small
+ * header with its number, Rotate and Edit edges.
  */
 @Composable
-private fun Previews(
+private fun DocumentPreview(
     pages: List<Page>,
     options: PdfOptions,
+    listState: LazyListState,
     onOpenPage: (Long) -> Unit,
     onRotatePage: (Long) -> Unit,
-    initialPage: Int,
-    onPageChange: (Int) -> Unit,
+    pageCounter: String?,
+    modifier: Modifier,
 ) {
-    // Starts where the user was, e.g. after Edit edges, instead of back at page 1.
-    val pagerState = rememberPagerState(initialPage = initialPage.coerceIn(0, maxOf(0, pages.size - 1))) { pages.size }
-    LaunchedEffect(pagerState.currentPage) { onPageChange(pagerState.currentPage) }
-    val current = pages.getOrNull(pagerState.currentPage)
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        HorizontalPager(
-            state = pagerState,
-            key = { pages[it].id },
-            pageSpacing = 12.dp,
-            modifier = Modifier.fillMaxWidth().height(340.dp),
-        ) { index ->
-            val page = pages[index]
-            PagePreview(page, index, pages.size, options) { onOpenPage(page.id) }
+    var zoom by remember { mutableStateOf(Zoom()) }
+    var pinching by remember { mutableStateOf(false) }
+    val cache = remember { PreviewCache() }
+    val density = LocalDensity.current
+    // Edge to edge: every pixel of width goes to the page.
+    BoxWithConstraints(modifier.background(MaterialTheme.colorScheme.surfaceContainer)) {
+        val w = constraints.maxWidth.toFloat()
+        val current by rememberUpdatedState(zoom)
+
+        /** Pixels of document above [y] (a point in the view), for keeping it in place while zooming. */
+        fun documentAbove(y: Float): Float {
+            val visible = listState.layoutInfo.visibleItemsInfo
+            val first = visible.firstOrNull() ?: return y
+            val itemSpan = visible.map { it.size }.average().toFloat() + with(density) { PAGE_GAP.toPx() }
+            return first.index * itemSpan - first.offset + y
         }
-        Text(
-            stringResource(R.string.page_of, pagerState.currentPage + 1, pages.size),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
-        )
-        if (current != null) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { onRotatePage(current.id) }, shape = CircleShape, modifier = Modifier.weight(1f)) {
-                    Icon(painterResource(R.drawable.ic_rotate), null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.rotate), maxLines = 1)
+        fun zoomTo(next: Zoom, y: Float, panY: Float = 0f) {
+            val delta = scrollToKeepPoint(current.scale, next.scale, documentAbove(y)) - panY
+            zoom = next
+            listState.dispatchRawDelta(delta)
+        }
+
+        LazyColumn(
+            state = listState,
+            userScrollEnabled = !pinching,
+            contentPadding = PaddingValues(bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(PAGE_GAP),
+            modifier = Modifier
+                .fillMaxSize()
+                .pointerInput(Unit) {
+                    detectTapGestures(onDoubleTap = { p -> zoomTo(current.toggle(p.x, w), p.y) })
                 }
-                OutlinedButton(onClick = { onOpenPage(current.id) }, shape = CircleShape, modifier = Modifier.weight(1f)) {
-                    Icon(painterResource(R.drawable.ic_crop), null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.edit_edges), maxLines = 1)
+                .pointerInput(Unit) {
+                    // Seen before the list scrolls: two fingers zoom (and the list must not scroll);
+                    // one finger while zoomed also moves sideways, and the list scrolls up and down.
+                    awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                        do {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val fingers = event.changes.count { it.pressed }
+                            if (fingers >= 2) {
+                                pinching = true
+                                val c = event.calculateCentroid(useCurrent = true)
+                                if (c != Offset.Unspecified) {
+                                    val pan = event.calculatePan()
+                                    zoomTo(current.pinch(event.calculateZoom(), c.x, pan.x, w), c.y, pan.y)
+                                }
+                                event.changes.forEach { it.consume() }
+                            } else if (current.zoomed) {
+                                zoom = current.pan(event.calculatePan().x, w)
+                            }
+                        } while (event.changes.any { it.pressed })
+                        pinching = false
+                    }
+                },
+        ) {
+            itemsIndexed(pages, key = { _, page -> page.id }) { index, page ->
+                Column {
+                    PageHeader(index, pages.size, onRotate = { onRotatePage(page.id) }, onEdit = { onOpenPage(page.id) })
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                        PageSheet(
+                            page, index, pages.size, options, cache,
+                            Modifier
+                                .requiredWidth(with(density) { (w * zoom.scale).toDp() })
+                                .offset { IntOffset(zoom.x.roundToInt(), 0) },
+                        )
+                    }
                 }
+            }
+        }
+        // No title bar (Android's back gesture or button leaves the screen): the page count
+        // floats on the preview instead.
+        if (pageCounter != null) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.9f),
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
+            ) {
+                Text(pageCounter, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
             }
         }
     }
 }
 
+private val PAGE_GAP = 4.dp
+
 @Composable
-private fun PagePreview(page: Page, index: Int, count: Int, options: PdfOptions, onClick: () -> Unit) {
+private fun PageHeader(index: Int, count: Int, onRotate: () -> Unit, onEdit: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            stringResource(R.string.page_of, index + 1, count),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = onRotate) { Icon(painterResource(R.drawable.ic_rotate), stringResource(R.string.rotate), Modifier.size(20.dp)) }
+        IconButton(onClick = onEdit) { Icon(painterResource(R.drawable.ic_crop), stringResource(R.string.edit_edges), Modifier.size(20.dp)) }
+    }
+}
+
+/**
+ * The last few rendered pages, so scrolling back up doesn't render them again. Few, because each
+ * is a full-resolution picture (up to about 20 MB).
+ */
+private class PreviewCache {
+    private val map = object : LinkedHashMap<String, ImageBitmap>(8, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?) = size > 4
+    }
+    fun key(page: Page, o: PdfOptions) = "${page.uri}|${page.rotation}|${o.color}|${o.darkness}|${o.dpi}|${o.pageSize}"
+    operator fun get(key: String): ImageBitmap? = map[key]
+    operator fun set(key: String, image: ImageBitmap) { map[key] = image }
+}
+
+/** One page: a white sheet in the chosen page size, the image placed by the PDF's own math. */
+@Composable
+private fun PageSheet(page: Page, index: Int, count: Int, options: PdfOptions, cache: PreviewCache, modifier: Modifier) {
     val context = LocalContext.current
     val exporter = remember { PdfExporter(context) }
+    val key = cache.key(page, options)
     // Keep showing the last picture while a new one is made, so changing a setting doesn't flash.
-    var image by remember(page.id) { mutableStateOf<ImageBitmap?>(null) }
-    var loading by remember(page.id) { mutableStateOf(true) }
-    LaunchedEffect(page.uri, page.rotation, options.color, options.darkness, options.dpi, options.pageSize) {
+    var image by remember(page.id) { mutableStateOf(cache[key]) }
+    var loading by remember(page.id) { mutableStateOf(image == null) }
+    LaunchedEffect(key) {
+        cache[key]?.let { image = it; loading = false; return@LaunchedEffect }
         loading = true
-        exporter.preview(page, options)?.asImageBitmap()?.let { image = it }
+        exporter.preview(page, options)?.asImageBitmap()?.let { image = it; cache[key] = it }
         loading = false
     }
-    Box(
-        Modifier.fillMaxSize().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer),
-        contentAlignment = Alignment.Center,
-    ) {
-        val img = image
-        if (img != null) {
-            val place = placeImage(options.pageSize, img.width, img.height, options.margins)
-            val description = stringResource(R.string.page_of, index + 1, count)
-            Canvas(
-                Modifier
-                    .padding(14.dp)
-                    .aspectRatio(place.pageW / place.pageH, matchHeightConstraintsFirst = place.pageH >= place.pageW)
-                    .clickable(onClick = onClick)
-                    .semantics { contentDescription = description },
-            ) {
+    val img = image
+    // Until the first picture is ready, hold an A4-shaped space so the list doesn't jump.
+    val place = if (img != null) placeImage(options.pageSize, img.width, img.height, options.margins) else null
+    val ratio = place?.let { it.pageW / it.pageH } ?: (PageSize.A4.widthPt / PageSize.A4.heightPt)
+    val description = stringResource(R.string.page_of, index + 1, count)
+    Box(modifier.aspectRatio(ratio), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize().semantics { contentDescription = description }) {
+            drawRect(Color.White)
+            if (img != null && place != null) {
                 val scale = size.width / place.pageW
-                drawRect(Color.White)
                 drawImage(
                     img,
                     dstOffset = IntOffset((place.x * scale).roundToInt(), ((place.pageH - place.y - place.h) * scale).roundToInt()),
@@ -303,12 +392,12 @@ private fun PagePreview(page: Page, index: Int, count: Int, options: PdfOptions,
     }
 }
 
-/** Lighter ↔ darker for Grayscale and Black & White; applied when the finger lifts. */
+/** Lighter ↔ darker for Grayscale and B&W; applied when the finger lifts. */
 @Composable
 private fun DarknessSlider(darkness: Float, onChange: (Float) -> Unit) {
     var level by remember(darkness) { mutableFloatStateOf(darkness) }
     val label = stringResource(R.string.darkness)
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(stringResource(R.string.lighter), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Slider(
             value = level,
@@ -322,23 +411,10 @@ private fun DarknessSlider(darkness: Float, onChange: (Float) -> Unit) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** One row of choices; scrolls sideways if a translation makes them too wide. */
 @Composable
-private fun Section(title: String, content: @Composable () -> Unit) {
-    Column {
-        Label(title)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
-    }
-}
-
-@Composable
-private fun Label(text: String) {
-    Text(
-        text,
-        style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(bottom = 6.dp),
-    )
+private fun Chips(content: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 }
 
 @Composable
@@ -346,12 +422,8 @@ private fun Choice(selected: Boolean, label: Int, onClick: () -> Unit) {
     FilterChip(
         selected = selected,
         onClick = onClick,
-        label = { Text(stringResource(label)) },
-        leadingIcon = if (selected) {
-            { Icon(painterResource(R.drawable.ic_check), null, Modifier.size(16.dp)) }
-        } else {
-            null
-        },
+        // No check icon: the teal fill shows the choice, and the row stays short enough for one line.
+        label = { Text(stringResource(label), maxLines = 1) },
         shape = CircleShape,
         colors = FilterChipDefaults.filterChipColors(
             selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,

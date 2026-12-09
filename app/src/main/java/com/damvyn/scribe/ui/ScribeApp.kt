@@ -174,7 +174,6 @@ fun ScribeApp(vm: AppViewModel = viewModel()) {
                 screen = Screen.Adjust
             },
             onRotatePage = vm::rotatePage,
-            onBack = { screen = Screen.Pages },
             previewPage = previewPage,
             onPreviewPageChange = { previewPage = it },
         )

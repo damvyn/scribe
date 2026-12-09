@@ -91,9 +91,9 @@ class PdfExporter(context: Context) {
 
     /**
      * [page] as it will look in the PDF with [options]: same rotation, filter and resolution
-     * (capped at [maxSide]), so faint text that breaks up in the PDF breaks up here too.
+     * (capped at [maxSide]), so zooming into the preview shows the pixels that go into the PDF.
      */
-    suspend fun preview(page: Page, options: PdfOptions, maxSide: Int = 1600): Bitmap? = withContext(Dispatchers.Default) {
+    suspend fun preview(page: Page, options: PdfOptions, maxSide: Int = 2800): Bitmap? = withContext(Dispatchers.Default) {
         val bitmap = decode(page, minOf(maxSide, maxImageSide(options.pageSize, options.dpi))) ?: return@withContext null
         val w = bitmap.width
         val h = bitmap.height
