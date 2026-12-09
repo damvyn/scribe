@@ -19,16 +19,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.damvyn.scribe.R
 import com.damvyn.scribe.pdf.ColorMode
-import com.damvyn.scribe.pdf.PageSize
 import com.damvyn.scribe.pdf.PdfOptions
-import com.damvyn.scribe.pdf.Quality
 import com.damvyn.scribe.settings.AppSettings
 import com.damvyn.scribe.settings.CameraChoice
 import com.damvyn.scribe.settings.ThemeChoice
-import com.damvyn.scribe.ui.save.Choice
-import com.damvyn.scribe.ui.save.Chips
+import com.damvyn.scribe.ui.save.ColorChoice
 import com.damvyn.scribe.ui.save.DarknessSlider
-import com.damvyn.scribe.ui.save.EnhanceRow
+import com.damvyn.scribe.ui.save.PageSizeChoice
+import com.damvyn.scribe.ui.save.QualityChoice
+import com.damvyn.scribe.ui.save.Segmented
+import com.damvyn.scribe.ui.save.SwitchRow
 
 /**
  * Settings: which camera to use, light/dark look, and the defaults every new PDF starts with.
@@ -48,45 +48,32 @@ fun SettingsScreen(settings: AppSettings, onChange: (AppSettings) -> Unit) {
             Text(stringResource(R.string.settings), style = MaterialTheme.typography.headlineMedium)
 
             Section(R.string.settings_camera)
-            Chips {
-                Choice(settings.camera == CameraChoice.Scribe, R.string.camera_scribe) { onChange(settings.copy(camera = CameraChoice.Scribe)) }
-                Choice(settings.camera == CameraChoice.Google, R.string.camera_google) { onChange(settings.copy(camera = CameraChoice.Google)) }
+            val cameras = listOf(CameraChoice.Scribe, CameraChoice.Google)
+            Segmented(listOf(R.string.camera_scribe, R.string.camera_google), cameras.indexOf(settings.camera)) {
+                onChange(settings.copy(camera = cameras[it]))
             }
             Hint(if (settings.camera == CameraChoice.Scribe) R.string.camera_scribe_hint else R.string.camera_google_hint)
 
             Section(R.string.appearance)
-            Chips {
-                Choice(settings.theme == ThemeChoice.System, R.string.theme_system) { onChange(settings.copy(theme = ThemeChoice.System)) }
-                Choice(settings.theme == ThemeChoice.Light, R.string.theme_light) { onChange(settings.copy(theme = ThemeChoice.Light)) }
-                Choice(settings.theme == ThemeChoice.Dark, R.string.theme_dark) { onChange(settings.copy(theme = ThemeChoice.Dark)) }
+            val themes = listOf(ThemeChoice.System, ThemeChoice.Light, ThemeChoice.Dark)
+            Segmented(listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark), themes.indexOf(settings.theme)) {
+                onChange(settings.copy(theme = themes[it]))
             }
 
             Section(R.string.pdf_defaults)
             Hint(R.string.pdf_defaults_hint)
             Label(R.string.tab_page)
-            Chips {
-                Choice(pdf.pageSize == PageSize.A4, R.string.size_a4) { setPdf { copy(pageSize = PageSize.A4) } }
-                Choice(pdf.pageSize == PageSize.Letter, R.string.size_letter) { setPdf { copy(pageSize = PageSize.Letter) } }
-                Choice(pdf.pageSize == PageSize.FitToImage, R.string.size_fit) { setPdf { copy(pageSize = PageSize.FitToImage) } }
-                Choice(pdf.margins, R.string.margins) { setPdf { copy(margins = !margins) } }
-            }
+            PageSizeChoice(pdf.pageSize) { s -> setPdf { copy(pageSize = s) } }
+            SwitchRow(R.string.margins, pdf.margins, { m -> setPdf { copy(margins = m) } })
             Label(R.string.color)
-            Chips {
-                Choice(pdf.color == ColorMode.Original, R.string.color_original) { setPdf { copy(color = ColorMode.Original) } }
-                Choice(pdf.color == ColorMode.Grayscale, R.string.color_gray) { setPdf { copy(color = ColorMode.Grayscale) } }
-                Choice(pdf.color == ColorMode.BlackWhite, R.string.color_bw) { setPdf { copy(color = ColorMode.BlackWhite) } }
-            }
+            ColorChoice(pdf.color) { m -> setPdf { copy(color = m) } }
             if (pdf.color == ColorMode.Original) {
-                EnhanceRow(pdf.adjust.enhance) { setPdf { copy(adjust = adjust.copy(enhance = !adjust.enhance)) } }
+                SwitchRow(R.string.enhance, pdf.adjust.enhance, { on -> setPdf { copy(adjust = adjust.copy(enhance = on)) } }, hint = R.string.enhance_hint)
             } else {
                 DarknessSlider(pdf.darkness) { d -> setPdf { copy(darkness = d) } }
             }
             Label(R.string.quality)
-            Chips {
-                Choice(pdf.quality == Quality.Small, R.string.quality_small) { setPdf { copy(quality = Quality.Small) } }
-                Choice(pdf.quality == Quality.Balanced, R.string.quality_balanced) { setPdf { copy(quality = Quality.Balanced) } }
-                Choice(pdf.quality == Quality.Best, R.string.quality_best) { setPdf { copy(quality = Quality.Best) } }
-            }
+            QualityChoice(pdf.quality) { q -> setPdf { copy(quality = q) } }
         }
     }
 }

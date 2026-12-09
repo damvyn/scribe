@@ -256,18 +256,12 @@ fun SaveScreen(
             // Adjust has more: it scrolls inside a fixed height instead of taking the preview's space.
             Box(Modifier.fillMaxWidth().animateContentSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
                 when (tab) {
-                    SaveTab.Page -> Chips {
-                        Choice(options.pageSize == PageSize.A4, R.string.size_a4) { set { copy(pageSize = PageSize.A4) } }
-                        Choice(options.pageSize == PageSize.Letter, R.string.size_letter) { set { copy(pageSize = PageSize.Letter) } }
-                        Choice(options.pageSize == PageSize.FitToImage, R.string.size_fit) { set { copy(pageSize = PageSize.FitToImage) } }
-                        Choice(options.margins, R.string.margins) { set { copy(margins = !margins) } }
+                    SaveTab.Page -> Column {
+                        PageSizeChoice(options.pageSize) { s -> set { copy(pageSize = s) } }
+                        SwitchRow(R.string.margins, options.margins, { m -> set { copy(margins = m) } }, modifier = Modifier.padding(top = 4.dp))
                     }
                     SaveTab.Color -> Column {
-                        Chips {
-                            Choice(options.color == ColorMode.Original, R.string.color_original) { set { copy(color = ColorMode.Original) } }
-                            Choice(options.color == ColorMode.Grayscale, R.string.color_gray) { set { copy(color = ColorMode.Grayscale) } }
-                            Choice(options.color == ColorMode.BlackWhite, R.string.color_bw) { set { copy(color = ColorMode.BlackWhite) } }
-                        }
+                        ColorChoice(options.color) { m -> set { copy(color = m) } }
                         if (options.color != ColorMode.Original) {
                             DarknessSlider(options.darkness) { set { copy(darkness = it) } }
                         }
@@ -282,11 +276,7 @@ fun SaveScreen(
                             onAdjustAll = onAdjustAll,
                         )
                     }
-                    SaveTab.Quality -> Chips {
-                        Choice(options.quality == Quality.Small, R.string.quality_small) { set { copy(quality = Quality.Small) } }
-                        Choice(options.quality == Quality.Balanced, R.string.quality_balanced) { set { copy(quality = Quality.Balanced) } }
-                        Choice(options.quality == Quality.Best, R.string.quality_best) { set { copy(quality = Quality.Best) } }
-                    }
+                    SaveTab.Quality -> QualityChoice(options.quality) { q -> set { copy(quality = q) } }
                     SaveTab.SaveTo -> Row(verticalAlignment = Alignment.CenterVertically) {
                         OutlinedTextField(
                             value = name,
@@ -555,56 +545,24 @@ internal fun DarknessSlider(darkness: Float, onChange: (Float) -> Unit) {
     }
 }
 
-/**
- * Original colour only: the Enhance toggle (white paper, sharper text) with a short hint. It takes
- * the row the darkness slider uses for Grayscale and B&W, so the Color tab stays two rows.
- */
+/** The page size choice, shared by the editor and Settings. */
 @Composable
-internal fun EnhanceRow(enhance: Boolean, onToggle: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Choice(enhance, R.string.enhance, onToggle)
-        Text(
-            stringResource(R.string.enhance_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 12.dp),
-        )
-    }
-}
-
-/** One row of choices; scrolls sideways if a translation makes them too wide. */
-@Composable
-internal fun Chips(content: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+internal fun PageSizeChoice(size: PageSize, onChange: (PageSize) -> Unit) {
+    val sizes = listOf(PageSize.A4, PageSize.Letter, PageSize.FitToImage)
+    Segmented(listOf(R.string.size_a4, R.string.size_letter, R.string.size_fit), sizes.indexOf(size)) { onChange(sizes[it]) }
 }
 
 @Composable
-internal fun Choice(selected: Boolean, label: Int, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    // Light theme: the selected chip is solid teal with white text, so it stands out by
-    // brightness too (not only by hue), and the others get a clearly visible outline.
-    val light = isLightTheme()
-    val fill = if (light) colors.primary else colors.primaryContainer
-    val onFill = if (light) colors.onPrimary else colors.onPrimaryContainer
-    FilterChip(
-        selected = selected,
-        onClick = onClick,
-        // No check icon: the teal fill shows the choice, and the row stays short enough for one line.
-        label = { Text(stringResource(label), maxLines = 1) },
-        shape = CircleShape,
-        colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = fill,
-            selectedLabelColor = onFill,
-            selectedLeadingIconColor = onFill,
-        ),
-        border = if (light) {
-            FilterChipDefaults.filterChipBorder(enabled = true, selected = selected, borderColor = colors.outline)
-        } else {
-            FilterChipDefaults.filterChipBorder(enabled = true, selected = selected)
-        },
-    )
+internal fun ColorChoice(color: ColorMode, onChange: (ColorMode) -> Unit) {
+    val modes = listOf(ColorMode.Original, ColorMode.Grayscale, ColorMode.BlackWhite)
+    Segmented(listOf(R.string.color_original, R.string.color_gray, R.string.color_bw), modes.indexOf(color)) { onChange(modes[it]) }
 }
 
+@Composable
+internal fun QualityChoice(quality: Quality, onChange: (Quality) -> Unit) {
+    val levels = listOf(Quality.Small, Quality.Balanced, Quality.Best)
+    Segmented(listOf(R.string.quality_small, R.string.quality_balanced, R.string.quality_best), levels.indexOf(quality)) { onChange(levels[it]) }
+}
 @Composable
 private fun Progress(working: ExportState.Working) {
     Box(

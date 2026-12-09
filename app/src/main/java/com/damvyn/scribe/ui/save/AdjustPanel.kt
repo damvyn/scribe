@@ -9,13 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,7 +38,6 @@ import kotlin.math.roundToInt
  * the active page only or for all pages. It scrolls inside a fixed height, so the preview above
  * stays large. Changes apply when the finger lifts, like the darkness slider.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun AdjustPanel(
     options: PdfOptions,
@@ -62,22 +56,12 @@ internal fun AdjustPanel(
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         if (pageCount > 1) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-                SegmentedButton(
-                    selected = !allPages,
-                    onClick = { allPages = false },
-                    shape = SegmentedButtonDefaults.itemShape(0, 2),
-                    colors = segmentColors(),
-                    icon = {},
-                ) { Text(stringResource(R.string.apply_this_page), maxLines = 1) }
-                SegmentedButton(
-                    selected = allPages,
-                    onClick = { allPages = true },
-                    shape = SegmentedButtonDefaults.itemShape(1, 2),
-                    colors = segmentColors(),
-                    icon = {},
-                ) { Text(stringResource(R.string.apply_all_pages), maxLines = 1) }
-            }
+            Segmented(
+                listOf(R.string.apply_this_page, R.string.apply_all_pages),
+                selected = if (allPages) 1 else 0,
+                onSelect = { allPages = it == 1 },
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
         }
         if (options.color == ColorMode.BlackWhite) {
             Text(
@@ -89,17 +73,7 @@ internal fun AdjustPanel(
             return@Column
         }
         if (options.color == ColorMode.Original) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(stringResource(R.string.enhance), style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        stringResource(R.string.enhance_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Switch(checked = current.enhance, onCheckedChange = { change(current.copy(enhance = it)) })
-            }
+            SwitchRow(R.string.enhance, current.enhance, { change(current.copy(enhance = it)) }, hint = R.string.enhance_hint)
             if (current.enhance) {
                 AdjustSlider(R.string.strength, current.strength, signed = false) { change(current.copy(strength = it)) }
             }
@@ -140,9 +114,3 @@ private fun AdjustSlider(label: Int, value: Float, signed: Boolean, onChange: (F
     }
 }
 
-/** The chosen segment in the app's teal "selected" colours, like the selected chips. */
-@Composable
-private fun segmentColors() = SegmentedButtonDefaults.colors(
-    activeContainerColor = MaterialTheme.colorScheme.primaryContainer,
-    activeContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-)
