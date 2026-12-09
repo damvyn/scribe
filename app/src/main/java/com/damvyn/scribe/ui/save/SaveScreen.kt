@@ -221,6 +221,18 @@ fun SaveScreen(
                     )
                 }
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
+                // Save, in the top right corner over the preview (the page counter is top left).
+                Button(
+                    onClick = { onSave(options, pdfName, null) },
+                    enabled = working == null && pages.isNotEmpty(),
+                    shape = CircleShape,
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
+                ) {
+                    Icon(painterResource(R.drawable.ic_check), null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.save), style = MaterialTheme.typography.titleSmall, maxLines = 1)
+                }
             }
             // More tabs than fit a narrow screen: the row scrolls sideways.
             SecondaryScrollableTabRow(
@@ -282,35 +294,31 @@ fun SaveScreen(
                         )
                     }
                     SaveTab.Quality -> QualityChoice(options.quality) { q -> set { copy(quality = q) } }
-                    SaveTab.SaveTo -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(
-                            value = name,
-                            onValueChange = onFileNameChange,
-                            label = { Text(stringResource(R.string.file_name)) },
-                            suffix = { Text(".pdf") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                            modifier = Modifier.weight(1f),
-                        )
-                        // Saves to Downloads › Scribe by default; this picks another place and saves there.
-                        IconButton(onClick = { chooseLocation.launch(pdfName) }, enabled = working == null, modifier = Modifier.padding(start = 4.dp)) {
-                            Icon(painterResource(R.drawable.ic_folder), stringResource(R.string.choose_location))
+                    SaveTab.SaveTo -> Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = name,
+                                onValueChange = onFileNameChange,
+                                label = { Text(stringResource(R.string.file_name)) },
+                                suffix = { Text(".pdf") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                modifier = Modifier.weight(1f),
+                            )
+                            // Saves to Downloads › Scribe by default; this picks another place and saves there.
+                            IconButton(onClick = { chooseLocation.launch(pdfName) }, enabled = working == null, modifier = Modifier.padding(start = 4.dp)) {
+                                Icon(painterResource(R.drawable.ic_folder), stringResource(R.string.choose_location))
+                            }
                         }
+                        val size = Formatter.formatShortFileSize(LocalContext.current, estimateBytes(pages.map { it.adjust ?: options.adjust }, options))
+                        Text(
+                            stringResource(R.string.approximate_size, size),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp, start = 4.dp),
+                        )
                     }
                 }
-            }
-            Button(
-                onClick = { onSave(options, pdfName, null) },
-                enabled = working == null && pages.isNotEmpty(),
-                shape = CircleShape,
-                contentPadding = PaddingValues(vertical = 16.dp),
-                modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 14.dp),
-            ) {
-                Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                // The size estimate rides on the button, so it is visible whatever tab is open.
-                val size = Formatter.formatShortFileSize(LocalContext.current, estimateBytes(pages.map { it.adjust ?: options.adjust }, options))
-                Text(stringResource(R.string.save_pdf_size, size), style = MaterialTheme.typography.titleSmall, maxLines = 1)
             }
         }
         if (working != null) Progress(working)

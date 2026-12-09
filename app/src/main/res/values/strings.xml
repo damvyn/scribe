@@ -67,7 +67,8 @@
     <string name="margins">Margins</string>
     <string name="downloads_folder">Downloads › Scribe</string>
     <string name="choose_location">Save to another folder</string>
-    <string name="save_pdf_size">Save PDF · ~%1$s</string>
+    <string name="save">Save</string>
+    <string name="approximate_size">Approximate size: ~%1$s</string>
     <string name="creating_pdf">Creating PDF… page %1$d of %2$d</string>
     <string name="save_failed">The PDF could not be saved. Try again.</string>
     <string name="pdf_saved">PDF saved</string>

@@ -69,7 +69,8 @@
     <string name="margins">Поля</string>
     <string name="downloads_folder">Завантаження › Scribe</string>
     <string name="choose_location">Зберегти в іншу папку</string>
-    <string name="save_pdf_size">Зберегти PDF · ~%1$s</string>
+    <string name="save">Зберегти</string>
+    <string name="approximate_size">Приблизний розмір: ~%1$s</string>
     <string name="creating_pdf">Створення PDF… сторінка %1$d з %2$d</string>
     <string name="save_failed">Не вдалося зберегти PDF. Спробуйте ще раз.</string>
     <string name="pdf_saved">PDF збережено</string>
