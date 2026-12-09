@@ -11,7 +11,6 @@
     <string name="remove_page">Видалити сторінку %1$d</string>
     <string name="page_removed">Сторінку видалено</string>
     <string name="undo">Повернути</string>
-    <string name="back">Назад</string>
     <string name="create_pdf">Створити PDF</string>
     <string name="need_one_page">Додайте хоча б одну сторінку, щоб створити PDF</string>
     <string name="image_unavailable">Не вдалося завантажити зображення</string>

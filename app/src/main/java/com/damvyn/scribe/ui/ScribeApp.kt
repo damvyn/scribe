@@ -138,7 +138,6 @@ fun ScribeApp(vm: AppViewModel = viewModel()) {
             },
             onCamera = openCamera,
             onGallery = openGallery,
-            onBack = ::leavePages,
             onCreatePdf = {
                 previewPage = 0
                 screen = Screen.Save
@@ -156,7 +155,6 @@ fun ScribeApp(vm: AppViewModel = viewModel()) {
                         vm.applyCorners(page.id, corners)
                         screen = adjustFrom
                     },
-                    onCancel = { screen = adjustFrom },
                 )
             }
         }

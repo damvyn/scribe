@@ -9,7 +9,6 @@
     <string name="remove_page">Remove page %1$d</string>
     <string name="page_removed">Page removed</string>
     <string name="undo">Undo</string>
-    <string name="back">Back</string>
     <string name="create_pdf">Create PDF</string>
     <string name="need_one_page">Add at least one page to make a PDF</string>
     <string name="image_unavailable">Can\'t load image</string>

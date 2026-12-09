@@ -31,6 +31,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -63,7 +64,6 @@ import com.damvyn.scribe.pages.Page
 import com.damvyn.scribe.pages.PageList
 import kotlinx.coroutines.launch
 
-private const val ADD_TILE_KEY = "add-page"
 
 @Composable
 fun PagesScreen(
@@ -73,7 +73,6 @@ fun PagesScreen(
     onOpenPage: (Long) -> Unit,
     onCamera: () -> Unit,
     onGallery: () -> Unit,
-    onBack: () -> Unit,
     onCreatePdf: () -> Unit,
 ) {
     val snackbar = remember { SnackbarHostState() }
@@ -104,13 +103,19 @@ fun PagesScreen(
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
-        topBar = { TopBar(pages.size, onBack) },
+        topBar = { TopBar(pages.size) },
         bottomBar = {
-            Box(
+            Column(
                 Modifier.fillMaxWidth().navigationBarsPadding()
                     .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
-                contentAlignment = Alignment.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
+                // Always in the same place, however many pages there are.
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    AddButton(R.drawable.ic_camera, R.string.camera, onCamera, Modifier.weight(1f))
+                    AddButton(R.drawable.ic_gallery, R.string.gallery, onGallery, Modifier.weight(1f))
+                }
                 if (pages.isEmpty()) {
                     Text(
                         stringResource(R.string.need_one_page),
@@ -177,23 +182,18 @@ fun PagesScreen(
                             },
                     )
                 }
-                item(key = ADD_TILE_KEY) {
-                    AddPageTile(onCamera, onGallery, Modifier.animateItem())
-                }
             }
         }
     }
 }
 
 @Composable
-private fun TopBar(count: Int, onBack: () -> Unit) {
+private fun TopBar(count: Int) {
+    // No back arrow: Android's back gesture or button leaves the screen.
     Row(
-        Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+        Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onBack) {
-            Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-        }
         Text(
             pluralStringResource(R.plurals.new_pdf_title, count, count),
             style = MaterialTheme.typography.titleLarge,
@@ -267,33 +267,12 @@ private fun PageTile(
     }
 }
 
-/** Dashed "Add page" tile with two halves: camera on top, gallery below. */
+/** Adds pages from the camera or the gallery; fixed above Create PDF. */
 @Composable
-private fun AddPageTile(onCamera: () -> Unit, onGallery: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = Color.Transparent,
-        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
-        modifier = modifier.aspectRatio(3f / 4f),
-    ) {
-        Column {
-            AddOption(R.drawable.ic_camera, R.string.camera, onCamera, Modifier.weight(1f))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            AddOption(R.drawable.ic_gallery, R.string.gallery, onGallery, Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun AddOption(icon: Int, label: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier.fillMaxWidth().clickable(onClick = onClick),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(painterResource(icon), null, Modifier.size(24.dp))
-        Spacer(Modifier.height(2.dp))
-        Text(stringResource(label), style = MaterialTheme.typography.labelMedium)
+private fun AddButton(icon: Int, label: Int, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    OutlinedButton(onClick = onClick, shape = CircleShape, contentPadding = PaddingValues(vertical = 12.dp), modifier = modifier) {
+        Icon(painterResource(icon), null, Modifier.size(20.dp))
+        Spacer(Modifier.size(8.dp))
+        Text(stringResource(label))
     }
 }

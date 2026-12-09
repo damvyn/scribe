@@ -66,7 +66,6 @@ fun AdjustScreen(
     page: Page,
     detect: suspend (String) -> Quad?,
     onApply: (Quad?) -> Unit,
-    onCancel: () -> Unit,
 ) {
     val context = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
@@ -99,13 +98,11 @@ fun AdjustScreen(
 
     Scaffold(
         topBar = {
+            // No back arrow: Android's back gesture or button cancels (see ScribeApp).
             Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
+                Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 16.dp, top = 16.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onCancel) {
-                    Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
-                }
                 Text(stringResource(R.string.adjust_title), style = MaterialTheme.typography.titleLarge)
             }
         },
