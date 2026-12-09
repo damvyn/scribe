@@ -13,6 +13,11 @@ import com.pdfmaker.app.pages.PageList
 import com.pdfmaker.app.pages.PageProcessor
 import com.pdfmaker.app.pages.PageStore
 import com.pdfmaker.app.pages.Quad
+import com.pdfmaker.app.pdf.PdfExporter
+import com.pdfmaker.app.pdf.PdfOptions
+import com.pdfmaker.app.pdf.RecentPdf
+import com.pdfmaker.app.pdf.RecentStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -36,9 +41,24 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     var message by mutableStateOf<Int?>(null)
         private set
 
+    private val exporter = PdfExporter(app)
+    private val recentStore = RecentStore(app)
+
+    /** PDFs saved earlier, newest first. */
+    var recents by mutableStateOf(recentStore.load())
+        private set
+
+    var export by mutableStateOf<ExportState>(ExportState.Idle)
+        private set
+
     init {
         // Leftover photos from an earlier session with no PDF in progress.
         if (pages.isEmpty()) store.clearAll()
+        // Forget PDFs the user has deleted since.
+        viewModelScope.launch {
+            val existing = withContext(Dispatchers.IO) { recents.filter { exporter.exists(Uri.parse(it.uri)) } }
+            if (existing.size != recents.size) storeRecents(existing)
+        }
     }
 
     fun updatePages(next: PageList) {
@@ -98,6 +118,41 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         }
     }
 
+    /** Creates the PDF from the current pages. [target] null means Downloads/PDF Maker. */
+    fun savePdf(options: PdfOptions, fileName: String, target: Uri?) {
+        if (export is ExportState.Working || pages.isEmpty()) return
+        val uris = pages.pages.map { it.uri }
+        export = ExportState.Working(0, uris.size)
+        viewModelScope.launch {
+            try {
+                val saved = exporter.save(uris, options, fileName, target) { done ->
+                    export = ExportState.Working(done, uris.size)
+                }
+                val pdf = RecentPdf(saved.uri.toString(), saved.name, uris.size, saved.sizeBytes, System.currentTimeMillis())
+                storeRecents(RecentPdf.add(recents, pdf))
+                // The photos are in the PDF now; free the space.
+                discard()
+                export = ExportState.Done(pdf, inDownloads = target == null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                export = ExportState.Idle
+                message = R.string.save_failed
+            }
+        }
+    }
+
+    fun exportFinished() {
+        export = ExportState.Idle
+    }
+
+    fun forgetRecent(uri: String) = storeRecents(recents.filterNot { it.uri == uri })
+
+    private fun storeRecents(list: List<RecentPdf>) {
+        recents = list
+        recentStore.save(list)
+    }
+
     fun discard() {
         updatePages(PageList())
         store.clearAll()
@@ -121,4 +176,10 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     private companion object {
         const val KEY_PAGES = "pages"
     }
+}
+
+sealed interface ExportState {
+    data object Idle : ExportState
+    data class Working(val done: Int, val total: Int) : ExportState
+    data class Done(val pdf: RecentPdf, val inDownloads: Boolean) : ExportState
 }

@@ -8,7 +8,7 @@ Android app that takes several images (from the camera or the photo gallery) and
 
 - Kotlin + Jetpack Compose (single-activity). No XML layouts.
 - `minSdk = 33` (Android 13). Don't add compatibility code or permission branches for older API levels.
-- PDF generation library is **not decided yet**. Ask before choosing one or adding a dependency for it.
+- PDFs are written by the app's own small PDF writer (`pdf/PdfWriter.kt`, one full-page image per page: JPEG for Original, 1-bit Flate for Black & White). There is no PDF library dependency. Layout math (`placeImage`, `maxImageSide`) is in `pdf/PdfOptions.kt`. Both are unit-tested.
 
 ## UI style ("Camera first", chosen 2026-12-09)
 
@@ -28,9 +28,10 @@ Use the Gradle wrapper via `.\gradlew.bat` (or `./gradlew` from Git Bash):
 - Lint: `.\gradlew.bat lint`
 - Install on the connected phone: `.\gradlew.bat installDebug`
 - No system Java is installed: set `JAVA_HOME` to Android Studio's bundled JDK first (`$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"`).
+- From Git Bash, set `MSYS_NO_PATHCONV=1` before `adb shell`/`adb push` with phone paths such as `/sdcard/...`, or Git Bash rewrites them into Windows paths.
 - `adb` is not on PATH: use `$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe`. To screenshot the phone, run `adb exec-out screencap -p > file.png`. If the image is black, the phone is locked; ask the user to unlock it.
 - `compileSdk` must be API 37.2 (`release(37) { minorApiLevel = 2 }`): the current Compose libraries won't build against 37.0.
-- Second test phone: Xiaomi Mi 10 (serial `7c5d4731`, Android 13, real Google Play services, 1080×2340). Use it to test Google's scanner path. When two phones are connected, pass `adb -s <serial>`. On Xiaomi, installing over USB needs Developer options → "Install via USB" turned on, plus tapping Install on the phone.
+- Second test phone: Xiaomi Mi 10 (serial `7c5d4731`, Android 13, real Google Play services, 1080×2340). Use it to test Google's scanner path. When two phones are connected, pass `adb -s <serial>`. On Xiaomi, installing over USB needs Developer options → "Install via USB" turned on, plus tapping Install on the phone. Its automated taps (`input tap`) also need "USB debugging (Security settings)", and even with it on, they were still blocked, so ask the user to do the taps on that phone.
 - First test phone: Android 13 (API 33, the minimum), at 720×1600. Its system UI is in Ukrainian, so the photo picker's buttons are not in English.
 - Testing on the phone with adb: debug builds take about 5 s to start, so wait before tapping. Test images are in `/sdcard/Pictures/PDFMakerTest/` and show first in the picker; the other photos are the user's own, so don't select them. `input draganddrop x1 y1 x2 y2 1500` does a long-press drag, while `input swipe` and `input motionevent` don't trigger a long press.
 - The test phone's camera app (LineageOS Aperture) doesn't draw the Cancel/Confirm buttons on its review screen. This is why the app has its own camera. To list the app's saved camera photos, run `adb shell run-as com.pdfmaker.app ls files/pages`.
@@ -44,7 +45,8 @@ Use the Gradle wrapper via `.\gradlew.bat` (or `./gradlew` from Git Bash):
 - `abiFilters` keeps only `arm64-v8a` and `armeabi-v7a`. Add `x86_64` to run on the emulator.
 - App state (the page list and background crop jobs) lives in `ui/AppViewModel.kt` with a `SavedStateHandle`. A `Page` keeps `uri` (shown and used), `source` (the original photo) and `corners` (the crop applied, as normalized `Quad` coordinates), so pages can be re-cropped from the original.
 - App-owned photos are referenced as `FileProvider` `content://` URIs (`PageStore`) and deleted on discard or on a fresh start.
-- Write output PDFs through `MediaStore` (Downloads/Documents) or the Storage Access Framework (`CreateDocument`). Don't use raw file paths on shared storage.
+- PDFs are saved to `Downloads/PDF Maker` through `MediaStore` (`pdf/PdfExporter.kt`), or to a place the user picks with `CreateDocument`. Don't use raw file paths on shared storage. Saved PDFs are remembered in SharedPreferences (`pdf/RecentStore.kt`) for Home's "Recent PDFs".
+- Black & White (`pdf/BlackWhite.kt`) estimates the paper's brightness on a 500 px copy (dilate + median), then marks a pixel as ink when it is below 70% of the paper (`thresholdAgainstPaper`). Don't use a small-window adaptive threshold: it turns bold text into hollow outlines.
 - Decode images downsampled and rotate them by their EXIF orientation before drawing them onto PDF pages, so large camera photos don't cause out-of-memory errors.
 
 ## Working conventions

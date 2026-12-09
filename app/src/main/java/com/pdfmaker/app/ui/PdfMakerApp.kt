@@ -25,11 +25,16 @@ import com.pdfmaker.app.pages.CameraExit
 import com.pdfmaker.app.pages.cameraExit
 import com.pdfmaker.app.ui.adjust.AdjustScreen
 import com.pdfmaker.app.ui.camera.CameraScreen
+import com.pdfmaker.app.ui.done.DoneScreen
 import com.pdfmaker.app.ui.home.HomeScreen
+import com.pdfmaker.app.ui.save.SaveScreen
 import com.pdfmaker.app.ui.pages.PagesScreen
 import com.pdfmaker.app.ui.scan.rememberDocumentScanner
 
-private enum class Screen { Home, Pages, Camera, Adjust }
+private enum class Screen { Home, Pages, Camera, Adjust, Save, Done }
+
+private fun pdfExists(context: android.content.Context, uri: String) =
+    com.pdfmaker.app.pdf.PdfExporter(context).exists(Uri.parse(uri))
 
 /** Top-level screen switching. The app is small enough not to need a navigation library. */
 @Composable
@@ -78,9 +83,34 @@ fun PdfMakerApp(vm: AppViewModel = viewModel()) {
     BackHandler(enabled = screen == Screen.Pages) { leavePages() }
     BackHandler(enabled = screen == Screen.Camera) { leaveCamera() }
     BackHandler(enabled = screen == Screen.Adjust) { screen = Screen.Pages }
+    BackHandler(enabled = screen == Screen.Save) {
+        if (vm.export !is ExportState.Working) screen = Screen.Pages
+    }
+    BackHandler(enabled = screen == Screen.Done) {
+        vm.exportFinished()
+        screen = Screen.Home
+    }
+
+    // Saving finished: show the Done screen.
+    val export = vm.export
+    if (export is ExportState.Done && screen == Screen.Save) {
+        LaunchedEffect(export) { screen = Screen.Done }
+    }
 
     when (screen) {
-        Screen.Home -> HomeScreen(onCamera = openCamera, onGallery = openGallery)
+        Screen.Home -> HomeScreen(
+            recents = vm.recents,
+            onCamera = openCamera,
+            onGallery = openGallery,
+            onOpenPdf = { pdf ->
+                if (pdfExists(context, pdf.uri)) openPdf(context, Uri.parse(pdf.uri))
+                else {
+                    Toast.makeText(context, R.string.pdf_missing, Toast.LENGTH_SHORT).show()
+                    vm.forgetRecent(pdf.uri)
+                }
+            },
+            onSharePdf = { pdf -> sharePdf(context, Uri.parse(pdf.uri)) },
+        )
         Screen.Camera -> CameraScreen(
             store = vm.store,
             pageCount = pages.size,
@@ -99,9 +129,7 @@ fun PdfMakerApp(vm: AppViewModel = viewModel()) {
             onCamera = openCamera,
             onGallery = openGallery,
             onBack = ::leavePages,
-            onCreatePdf = {
-                Toast.makeText(context, R.string.coming_soon_save, Toast.LENGTH_SHORT).show()
-            },
+            onCreatePdf = { screen = Screen.Save },
         )
         Screen.Adjust -> {
             val page = pages.find(adjustId)
@@ -117,6 +145,23 @@ fun PdfMakerApp(vm: AppViewModel = viewModel()) {
                     },
                     onCancel = { screen = Screen.Pages },
                 )
+            }
+        }
+        Screen.Save -> SaveScreen(
+            pageCount = pages.size,
+            firstPage = pages.pages.firstOrNull()?.uri,
+            export = export,
+            onSave = vm::savePdf,
+            onBack = { screen = Screen.Pages },
+        )
+        Screen.Done -> {
+            if (export is ExportState.Done) {
+                DoneScreen(export.pdf, export.inDownloads, onStartNew = {
+                    vm.exportFinished()
+                    screen = Screen.Home
+                })
+            } else {
+                LaunchedEffect(Unit) { screen = Screen.Home }
             }
         }
     }

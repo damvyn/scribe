@@ -1,6 +1,14 @@
 package com.pdfmaker.app.ui.home
 
+import android.text.format.DateUtils
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.remember
+import androidx.compose.ui.text.style.TextOverflow
+import com.pdfmaker.app.pdf.RecentPdf
+import com.pdfmaker.app.pdf.formatSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,7 +38,13 @@ import com.pdfmaker.app.R
 import com.pdfmaker.app.ui.theme.PdfMakerTheme
 
 @Composable
-fun HomeScreen(onCamera: () -> Unit, onGallery: () -> Unit) {
+fun HomeScreen(
+    recents: List<RecentPdf>,
+    onCamera: () -> Unit,
+    onGallery: () -> Unit,
+    onOpenPdf: (RecentPdf) -> Unit,
+    onSharePdf: (RecentPdf) -> Unit,
+) {
     Scaffold(
         bottomBar = { CaptureBar(onCamera = onCamera, onGallery = onGallery) },
     ) { padding ->
@@ -50,7 +64,18 @@ fun HomeScreen(onCamera: () -> Unit, onGallery: () -> Unit) {
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            EmptyState(Modifier.weight(1f))
+            if (recents.isEmpty()) {
+                EmptyState(Modifier.weight(1f))
+            } else {
+                LazyColumn(
+                    Modifier.weight(1f).padding(top = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(recents, key = { it.uri }) { pdf ->
+                        RecentRow(pdf, onOpen = { onOpenPdf(pdf) }, onShare = { onSharePdf(pdf) })
+                    }
+                }
+            }
         }
     }
 }
@@ -85,6 +110,43 @@ private fun EmptyState(modifier: Modifier = Modifier) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+    }
+}
+
+@Composable
+private fun RecentRow(pdf: RecentPdf, onOpen: () -> Unit, onShare: () -> Unit) {
+    val date = remember(pdf.savedAt) {
+        DateUtils.getRelativeTimeSpanString(pdf.savedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+    }
+    val pages = if (pdf.pages == 1) stringResource(R.string.pages_count_one) else stringResource(R.string.pages_count, pdf.pages)
+    Surface(
+        onClick = onOpen,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.size(40.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ic_document), null, Modifier.size(22.dp)) }
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                Text(pdf.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    listOfNotNull(pages, pdf.sizeBytes.takeIf { it > 0 }?.let(::formatSize), date).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                )
+            }
+            IconButton(onClick = onShare) {
+                Icon(painterResource(R.drawable.ic_share), stringResource(R.string.share_named, pdf.name), Modifier.size(20.dp))
+            }
+        }
     }
 }
 
@@ -146,5 +208,5 @@ private fun CaptureBar(onCamera: () -> Unit, onGallery: () -> Unit) {
 @Preview(showBackground = true, backgroundColor = 0xFF121212, widthDp = 360, heightDp = 760)
 @Composable
 private fun HomeScreenPreview() {
-    PdfMakerTheme { HomeScreen(onCamera = {}, onGallery = {}) }
+    PdfMakerTheme { HomeScreen(emptyList(), onCamera = {}, onGallery = {}, onOpenPdf = {}, onSharePdf = {}) }
 }
