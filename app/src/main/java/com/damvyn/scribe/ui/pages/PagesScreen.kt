@@ -216,7 +216,7 @@ private fun PageTile(
             .clip(MaterialTheme.shapes.medium)
             .clickable(onClickLabel = stringResource(R.string.open_page, number), onClick = onOpen),
     ) {
-        PageThumbnail(page.uri, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        PageThumbnail(page.uri, Modifier.fillMaxSize(), rotation = page.rotation, contentScale = ContentScale.Fit)
         if (busy) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)

@@ -38,7 +38,7 @@ import com.damvyn.scribe.ui.openPdf
 import com.damvyn.scribe.ui.sharePdf
 
 @Composable
-fun DoneScreen(pdf: RecentPdf, inDownloads: Boolean, onStartNew: () -> Unit) {
+fun DoneScreen(pdf: RecentPdf, inDownloads: Boolean, onBackToEdit: () -> Unit, onFinish: () -> Unit) {
     val context = LocalContext.current
     val uri = pdf.uri.toUri()
     // A Surface sets the light text color; without it, text drew in Material's default (dark) color.
@@ -92,8 +92,14 @@ fun DoneScreen(pdf: RecentPdf, inDownloads: Boolean, onStartNew: () -> Unit) {
                     Text(stringResource(R.string.share))
                 }
             }
-            TextButton(onClick = onStartNew, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
-                Text(stringResource(R.string.start_new))
+            // The pages are kept until Finish, so a wrong page can be fixed and the PDF saved again.
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TextButton(onClick = onBackToEdit, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.back_to_edit), textAlign = TextAlign.Center)
+                }
+                TextButton(onClick = onFinish, modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.finish))
+                }
             }
         }
     }

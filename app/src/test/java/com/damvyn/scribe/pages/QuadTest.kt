@@ -88,4 +88,22 @@ class QuadTest {
         assertEquals(Quad.FULL.tl, moved.tl)
         assertEquals(Quad.FULL, Quad.FULL.withCorner(7, Pt(0f, 0f)))
     }
+
+    @Test
+    fun paperOnDarkTableIsAccepted() {
+        assertTrue(isPaperOnBackground(area = 0.6f, insideMean = 210.0, outsideMean = 90.0))
+    }
+
+    @Test
+    fun boxInsideAFlatScanIsRejected() {
+        // A table or frame on white paper: white all around it.
+        assertFalse(isPaperOnBackground(area = 0.7f, insideMean = 235.0, outsideMean = 240.0))
+        // Slightly darker border region, still not a real background.
+        assertFalse(isPaperOnBackground(area = 0.7f, insideMean = 230.0, outsideMean = 215.0))
+    }
+
+    @Test
+    fun outlineAlmostTheWholeImageIsRejected() {
+        assertFalse(isPaperOnBackground(area = 0.95f, insideMean = 220.0, outsideMean = 60.0))
+    }
 }

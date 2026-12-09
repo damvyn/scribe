@@ -11,13 +11,13 @@ enum class PageSize(val widthPt: Float, val heightPt: Float) {
     FitToImage(595.28f, 0f),
 }
 
-enum class ColorMode { Original, BlackWhite }
+enum class ColorMode { Original, Grayscale, BlackWhite }
 
 /**
- * Resolution and compression per quality level. Black & White needs more pixels for crisp text,
- * but 1-bit pages are tiny anyway.
+ * Resolution and compression per quality level. Grayscale and Black & White are about text, so
+ * they get more pixels ([scanDpi]); 1-bit pages are tiny anyway.
  */
-enum class Quality(val colorDpi: Int, val jpegQuality: Int, val bwDpi: Int) {
+enum class Quality(val colorDpi: Int, val jpegQuality: Int, val scanDpi: Int) {
     Small(110, 60, 150),
     Balanced(160, 75, 200),
     Best(240, 88, 300),
@@ -28,8 +28,10 @@ data class PdfOptions(
     val color: ColorMode = ColorMode.Original,
     val quality: Quality = Quality.Balanced,
     val margins: Boolean = true,
+    /** Grayscale and Black & White: -1 (lighter) to 1 (darker). */
+    val darkness: Float = 0f,
 ) {
-    val dpi: Int get() = if (color == ColorMode.BlackWhite) quality.bwDpi else quality.colorDpi
+    val dpi: Int get() = if (color == ColorMode.Original) quality.colorDpi else quality.scanDpi
 }
 
 /** Where an image goes on its page, in points, with the origin at the bottom-left (PDF style). */
@@ -74,6 +76,11 @@ fun estimateBytes(pageCount: Int, options: PdfOptions): Long {
             Quality.Small -> 120_000L
             Quality.Balanced -> 260_000L
             Quality.Best -> 650_000L
+        }
+        ColorMode.Grayscale -> when (options.quality) {
+            Quality.Small -> 90_000L
+            Quality.Balanced -> 170_000L
+            Quality.Best -> 420_000L
         }
         // Measured: real documents 25–45 KB per page at Balanced, plain pages far less.
         ColorMode.BlackWhite -> when (options.quality) {

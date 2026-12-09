@@ -138,3 +138,91 @@ class ThresholdAgainstPaperTest {
         assertArrayEquals(b(0), thresholdAgainstPaper(b(0), b(0)))
     }
 }
+
+class FilterTest {
+    private fun bytes(vararg v: Int) = ByteArray(v.size) { v[it].toByte() }
+    private fun ByteArray.values() = map { it.toInt() and 0xFF }
+
+    @Test
+    fun darknessMovesTheInkThreshold() {
+        assertEquals(0.7f, inkRatio(0f), 1e-6f)
+        assertTrue(inkRatio(1f) > inkRatio(0f))
+        assertTrue(inkRatio(-1f) < inkRatio(0f))
+        assertEquals(inkRatio(1f), inkRatio(5f), 1e-6f)
+    }
+
+    @Test
+    fun darkerKeepsFaintGreyText() {
+        // Grey text at 78% of the paper: dropped at the default, kept when darker.
+        val gray = bytes(156)
+        val paper = bytes(200)
+        assertEquals(listOf(255), thresholdAgainstPaper(gray, paper, inkRatio(0f)).values())
+        assertEquals(listOf(0), thresholdAgainstPaper(gray, paper, inkRatio(1f)).values())
+    }
+
+    @Test
+    fun normalPageKeepsTheDefaultThreshold() {
+        // Crisp black text (10% of the paper) on paper: 20% ink pixels.
+        val n = 1000
+        val gray = ByteArray(n) { if (it % 5 == 0) 20 else 200.toByte() }
+        val paper = ByteArray(n) { 200.toByte() }
+        assertEquals(DEFAULT_INK_RATIO, autoInkRatio(gray, paper), 1e-6f)
+    }
+
+    @Test
+    fun faintPageMovesThresholdBetweenInkAndPaper() {
+        // Blurry grey text at 80% of the paper: the default (70%) would erase all of it.
+        val n = 1000
+        val gray = ByteArray(n) { if (it % 5 == 0) 160.toByte() else 200.toByte() }
+        val paper = ByteArray(n) { 200.toByte() }
+        val ratio = autoInkRatio(gray, paper)
+        assertTrue(ratio > 0.8f && ratio <= 0.88f)
+        assertEquals(n / 5, thresholdAgainstPaper(gray, paper, ratio).count { it.toInt() == 0 })
+    }
+
+    @Test
+    fun blankPageKeepsTheDefaultThreshold() {
+        val n = 10_000
+        val gray = ByteArray(n) { if (it == 0) 150.toByte() else 200.toByte() }
+        val paper = ByteArray(n) { 200.toByte() }
+        assertEquals(DEFAULT_INK_RATIO, autoInkRatio(gray, paper), 1e-6f)
+    }
+
+    @Test
+    fun darknessShiftsFromThePagesOwnStart() {
+        assertEquals(0.85f + 0.2f * 0.5f, inkRatio(0.5f, base = 0.85f), 1e-6f)
+        assertEquals(0.95f, inkRatio(1f, base = 0.88f), 1e-6f)
+    }
+
+    @Test
+    fun grayscaleWhitensPaperAndKeepsMidTones() {
+        val paper = bytes(200, 200, 200, 120)
+        // paper itself, black ink, mid grey, shadowed paper
+        val out = grayAgainstPaper(bytes(200, 20, 120, 120), paper).values()
+        assertEquals(255, out[0])
+        assertEquals(0, out[1])
+        assertTrue(out[2] in 60..200)
+        assertEquals(255, out[3])
+    }
+
+    @Test
+    fun grayscaleOnFaintPageMakesInkDarker() {
+        val gray = bytes(160)
+        val paper = bytes(200)
+        val normal = grayAgainstPaper(gray, paper, 0f).values()[0]
+        val faint = grayAgainstPaper(gray, paper, 0f, base = 0.85f).values()[0]
+        assertTrue(faint < normal)
+        // The paper itself stays white either way.
+        assertEquals(255, grayAgainstPaper(paper, paper, 1f, base = 0.88f).values()[0])
+    }
+
+    @Test
+    fun grayscaleDarkerMakesInkDarker() {
+        val gray = bytes(120)
+        val paper = bytes(200)
+        val light = grayAgainstPaper(gray, paper, -1f).values()[0]
+        val normal = grayAgainstPaper(gray, paper, 0f).values()[0]
+        val dark = grayAgainstPaper(gray, paper, 1f).values()[0]
+        assertTrue(light > normal && normal > dark)
+    }
+}

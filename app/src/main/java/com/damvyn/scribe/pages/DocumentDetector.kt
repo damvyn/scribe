@@ -3,9 +3,13 @@ package com.damvyn.scribe.pages
 import android.graphics.Bitmap
 import org.opencv.android.OpenCVLoader
 import org.opencv.android.Utils
+import org.opencv.core.Core
+import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.MatOfPoint
 import org.opencv.core.MatOfPoint2f
+import org.opencv.core.Point
+import org.opencv.core.Scalar
 import org.opencv.core.Size
 import org.opencv.geometry.Geometry
 import org.opencv.imgproc.Imgproc
@@ -19,8 +23,13 @@ import org.opencv.imgproc.Imgproc
 object DocumentDetector {
     private val loaded: Boolean by lazy { runCatching { OpenCVLoader.initLocal() }.getOrDefault(false) }
 
-    /** [bitmap] should be small (about 1000 px on the longest side) and ARGB_8888 in memory. */
-    fun detect(bitmap: Bitmap): Quad? {
+    /**
+     * [bitmap] should be small (about 1000 px on the longest side) and ARGB_8888 in memory.
+     * With [requireBackground], a page is only reported when it stands out from a darker
+     * background around it ([isPaperOnBackground]); used for gallery images, which are often
+     * flat scans where a table or frame inside the page would otherwise be taken for the page.
+     */
+    fun detect(bitmap: Bitmap, requireBackground: Boolean = false): Quad? {
         if (!loaded) return null
         val w = bitmap.width.toDouble()
         val h = bitmap.height.toDouble()
@@ -44,9 +53,26 @@ object DocumentDetector {
             Imgproc.morphologyEx(bright, bright, Imgproc.MORPH_CLOSE, kernel)
             collectQuads(bright, w, h, candidates)
 
-            return pickBestQuad(candidates)
+            val quad = pickBestQuad(candidates) ?: return null
+            if (!requireBackground) return quad
+            val (inside, outside) = meanInsideOutside(gray, quad)
+            return quad.takeIf { isPaperOnBackground(it.area(), inside, outside) }
         } finally {
             rgba.release(); gray.release(); edges.release(); bright.release(); kernel.release()
+        }
+    }
+
+    /** Average brightness inside and outside [quad] in [gray]. */
+    private fun meanInsideOutside(gray: Mat, quad: Quad): Pair<Double, Double> {
+        val mask = Mat.zeros(gray.size(), CvType.CV_8UC1)
+        val outline = MatOfPoint(*quad.corners.map { Point(it.x * gray.cols().toDouble(), it.y * gray.rows().toDouble()) }.toTypedArray())
+        val outsideMask = Mat()
+        try {
+            Imgproc.fillConvexPoly(mask, outline, Scalar(255.0))
+            Core.bitwise_not(mask, outsideMask)
+            return Core.mean(gray, mask).`val`[0] to Core.mean(gray, outsideMask).`val`[0]
+        } finally {
+            mask.release(); outline.release(); outsideMask.release()
         }
     }
 

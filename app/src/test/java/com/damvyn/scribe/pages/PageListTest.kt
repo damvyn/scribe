@@ -120,6 +120,29 @@ class PageListTest {
     }
 
     @Test
+    fun rotateTurnsQuarterStepsAndWrapsAround() {
+        val list = PageList.of(listOf("a", "b"))
+        val id = list.pages[0].id
+        var turned = list
+        val seen = (1..4).map { turned = turned.rotate(id); turned.pages[0].rotation }
+        assertEquals(listOf(90, 180, 270, 0), seen)
+        assertEquals(0, turned.pages[1].rotation)
+    }
+
+    @Test
+    fun encodeDecodeKeepsRotation() {
+        val list = PageList.of(listOf("a", "b")).let { it.rotate(it.pages[1].id) }
+        assertEquals(listOf(0, 90), PageList.decode(list.encode()).pages.map { it.rotation })
+    }
+
+    @Test
+    fun decodeReadsListsSavedBeforeRotationExisted() {
+        val back = PageList.decode(listOf(listOf("content://x/1", "content://x/1", "").joinToString("\n")))
+        assertEquals(1, back.size)
+        assertEquals(0, back.pages[0].rotation)
+    }
+
+    @Test
     fun decodeSkipsBrokenEntries() {
         assertEquals(0, PageList.decode(listOf("", "only-one-part")).size)
     }

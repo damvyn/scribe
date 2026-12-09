@@ -14,6 +14,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -44,6 +45,9 @@ fun ScribeApp(vm: AppViewModel = viewModel()) {
     val pages = vm.pages
     var screen by rememberSaveable { mutableStateOf(Screen.Home) }
     var adjustId by rememberSaveable { mutableLongStateOf(-1L) }
+    // Edit edges can be opened from Pages or from the Save preview; go back to where it came from.
+    var adjustFrom by rememberSaveable { mutableStateOf(Screen.Pages) }
+    var previewPage by rememberSaveable { mutableIntStateOf(0) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
 
     vm.message?.let { msg ->
@@ -83,13 +87,14 @@ fun ScribeApp(vm: AppViewModel = viewModel()) {
     }
     BackHandler(enabled = screen == Screen.Pages) { leavePages() }
     BackHandler(enabled = screen == Screen.Camera) { leaveCamera() }
-    BackHandler(enabled = screen == Screen.Adjust) { screen = Screen.Pages }
+    BackHandler(enabled = screen == Screen.Adjust) { screen = adjustFrom }
     BackHandler(enabled = screen == Screen.Save) {
         if (vm.export !is ExportState.Working) screen = Screen.Pages
     }
+    // Back from Done keeps the pages (like Back to edit); only Finish lets them go.
     BackHandler(enabled = screen == Screen.Done) {
         vm.exportFinished()
-        screen = Screen.Home
+        screen = Screen.Pages
     }
 
     // Saving finished: show the Done screen.
@@ -128,42 +133,65 @@ fun ScribeApp(vm: AppViewModel = viewModel()) {
             onPagesChange = vm::updatePages,
             onOpenPage = { id ->
                 adjustId = id
+                adjustFrom = Screen.Pages
                 screen = Screen.Adjust
             },
             onCamera = openCamera,
             onGallery = openGallery,
             onBack = ::leavePages,
-            onCreatePdf = { screen = Screen.Save },
+            onCreatePdf = {
+                previewPage = 0
+                screen = Screen.Save
+            },
         )
         Screen.Adjust -> {
             val page = pages.find(adjustId)
             if (page == null) {
-                LaunchedEffect(Unit) { screen = Screen.Pages }
+                LaunchedEffect(Unit) { screen = adjustFrom }
             } else {
                 AdjustScreen(
                     page = page,
                     detect = vm::detect,
                     onApply = { corners ->
                         vm.applyCorners(page.id, corners)
-                        screen = Screen.Pages
+                        screen = adjustFrom
                     },
-                    onCancel = { screen = Screen.Pages },
+                    onCancel = { screen = adjustFrom },
                 )
             }
         }
         Screen.Save -> SaveScreen(
-            pageCount = pages.size,
-            firstPage = pages.pages.firstOrNull()?.uri,
+            pages = pages.pages,
+            options = vm.options,
+            onOptionsChange = { vm.options = it },
+            fileName = vm.fileName,
+            onFileNameChange = { vm.fileName = it },
             export = export,
             onSave = vm::savePdf,
+            onOpenPage = { id ->
+                adjustId = id
+                adjustFrom = Screen.Save
+                screen = Screen.Adjust
+            },
+            onRotatePage = vm::rotatePage,
             onBack = { screen = Screen.Pages },
+            previewPage = previewPage,
+            onPreviewPageChange = { previewPage = it },
         )
         Screen.Done -> {
             if (export is ExportState.Done) {
-                DoneScreen(export.pdf, export.inDownloads, onStartNew = {
-                    vm.exportFinished()
-                    screen = Screen.Home
-                })
+                DoneScreen(
+                    export.pdf,
+                    export.inDownloads,
+                    onBackToEdit = {
+                        vm.exportFinished()
+                        screen = Screen.Pages
+                    },
+                    onFinish = {
+                        vm.finish()
+                        screen = Screen.Home
+                    },
+                )
             } else {
                 LaunchedEffect(Unit) { screen = Screen.Home }
             }

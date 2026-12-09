@@ -67,6 +67,9 @@ class PdfOptionsTest {
         val bw = color.copy(color = ColorMode.BlackWhite)
         assertTrue(bw.dpi > color.dpi)
         assertTrue(estimateBytes(5, bw) < estimateBytes(5, color))
+        val gray = color.copy(color = ColorMode.Grayscale)
+        assertEquals(bw.dpi, gray.dpi)
+        assertTrue(estimateBytes(5, bw) < estimateBytes(5, gray))
         assertEquals(0L, estimateBytes(0, color))
     }
 }

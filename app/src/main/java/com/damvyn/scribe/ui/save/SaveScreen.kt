@@ -4,6 +4,13 @@ import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Slider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
+import com.damvyn.scribe.pages.Page
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.res.pluralStringResource
@@ -51,9 +58,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,25 +87,33 @@ import java.time.LocalDate
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SaveScreen(
-    pageCount: Int,
-    firstPage: String?,
+    pages: List<Page>,
+    options: PdfOptions,
+    onOptionsChange: (PdfOptions) -> Unit,
+    fileName: String?,
+    onFileNameChange: (String) -> Unit,
     export: ExportState,
     onSave: (PdfOptions, fileName: String, target: android.net.Uri?) -> Unit,
+    onOpenPage: (Long) -> Unit,
+    onRotatePage: (Long) -> Unit,
     onBack: () -> Unit,
+    previewPage: Int = 0,
+    onPreviewPageChange: (Int) -> Unit = {},
 ) {
     val context = LocalContext.current
     val defaultName = remember { defaultPdfFileName(LocalDate.now()) }
-    var name by rememberSaveable { mutableStateOf(defaultName.removeSuffix(".pdf")) }
-    var pageSize by rememberSaveable { mutableStateOf(PageSize.A4) }
-    var color by rememberSaveable { mutableStateOf(ColorMode.Original) }
-    var quality by rememberSaveable { mutableStateOf(Quality.Balanced) }
-    var margins by rememberSaveable { mutableStateOf(true) }
-    val options = PdfOptions(pageSize, color, quality, margins)
-    val fileName = sanitizePdfFileName(name, defaultName)
+    val name = fileName ?: defaultName.removeSuffix(".pdf")
+    val pageCount = pages.size
+    val pageSize = options.pageSize
+    val color = options.color
+    val quality = options.quality
+    val margins = options.margins
+    fun set(change: PdfOptions.() -> PdfOptions) = onOptionsChange(options.change())
+    val pdfName = sanitizePdfFileName(name, defaultName)
     val working = export as? ExportState.Working
 
     val chooseLocation = rememberLauncherForActivityResult(CreateDocument("application/pdf")) { uri ->
-        if (uri != null) onSave(options, fileName, uri)
+        if (uri != null) onSave(options, pdfName, uri)
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -118,7 +131,7 @@ fun SaveScreen(
             },
             bottomBar = {
                 Button(
-                    onClick = { onSave(options, fileName, null) },
+                    onClick = { onSave(options, pdfName, null) },
                     enabled = working == null,
                     shape = CircleShape,
                     contentPadding = PaddingValues(vertical = 16.dp),
@@ -134,10 +147,21 @@ fun SaveScreen(
                 Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                Preview(firstPage, options)
+                Previews(pages, options, onOpenPage, onRotatePage, previewPage, onPreviewPageChange)
+                // Right under the preview, so the effect of a color or darkness change is visible.
+                Column {
+                    Section(stringResource(R.string.color)) {
+                        Choice(color == ColorMode.Original, R.string.color_original) { set { copy(color = ColorMode.Original) } }
+                        Choice(color == ColorMode.Grayscale, R.string.color_gray) { set { copy(color = ColorMode.Grayscale) } }
+                        Choice(color == ColorMode.BlackWhite, R.string.color_bw) { set { copy(color = ColorMode.BlackWhite) } }
+                    }
+                    if (color != ColorMode.Original) {
+                        DarknessSlider(options.darkness) { set { copy(darkness = it) } }
+                    }
+                }
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { name = it },
+                    onValueChange = onFileNameChange,
                     label = { Text(stringResource(R.string.file_name)) },
                     suffix = { Text(".pdf") },
                     singleLine = true,
@@ -145,19 +169,15 @@ fun SaveScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Section(stringResource(R.string.page_size)) {
-                    Choice(pageSize == PageSize.A4, R.string.size_a4) { pageSize = PageSize.A4 }
-                    Choice(pageSize == PageSize.Letter, R.string.size_letter) { pageSize = PageSize.Letter }
-                    Choice(pageSize == PageSize.FitToImage, R.string.size_fit) { pageSize = PageSize.FitToImage }
-                }
-                Section(stringResource(R.string.color)) {
-                    Choice(color == ColorMode.Original, R.string.color_original) { color = ColorMode.Original }
-                    Choice(color == ColorMode.BlackWhite, R.string.color_bw) { color = ColorMode.BlackWhite }
+                    Choice(pageSize == PageSize.A4, R.string.size_a4) { set { copy(pageSize = PageSize.A4) } }
+                    Choice(pageSize == PageSize.Letter, R.string.size_letter) { set { copy(pageSize = PageSize.Letter) } }
+                    Choice(pageSize == PageSize.FitToImage, R.string.size_fit) { set { copy(pageSize = PageSize.FitToImage) } }
                 }
                 Column {
                     Section(stringResource(R.string.quality)) {
-                        Choice(quality == Quality.Small, R.string.quality_small) { quality = Quality.Small }
-                        Choice(quality == Quality.Balanced, R.string.quality_balanced) { quality = Quality.Balanced }
-                        Choice(quality == Quality.Best, R.string.quality_best) { quality = Quality.Best }
+                        Choice(quality == Quality.Small, R.string.quality_small) { set { copy(quality = Quality.Small) } }
+                        Choice(quality == Quality.Balanced, R.string.quality_balanced) { set { copy(quality = Quality.Balanced) } }
+                        Choice(quality == Quality.Best, R.string.quality_best) { set { copy(quality = Quality.Best) } }
                     }
                     Text(
                         pluralStringResource(R.plurals.pages_count, pageCount, pageCount) + " · " +
@@ -167,11 +187,11 @@ fun SaveScreen(
                     )
                 }
                 Row(
-                    Modifier.fillMaxWidth().clickable { margins = !margins },
+                    Modifier.fillMaxWidth().clickable { set { copy(margins = !margins) } },
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(stringResource(R.string.margins), Modifier.weight(1f))
-                    Switch(checked = margins, onCheckedChange = { margins = it })
+                    Switch(checked = margins, onCheckedChange = { on -> set { copy(margins = on) } })
                 }
                 Column {
                     Label(stringResource(R.string.save_to))
@@ -179,7 +199,7 @@ fun SaveScreen(
                         Icon(painterResource(R.drawable.ic_folder), null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.downloads_folder), Modifier.weight(1f))
-                        TextButton(onClick = { chooseLocation.launch(fileName) }, enabled = working == null) {
+                        TextButton(onClick = { chooseLocation.launch(pdfName) }, enabled = working == null) {
                             Text(stringResource(R.string.choose_location))
                         }
                     }
@@ -192,33 +212,81 @@ fun SaveScreen(
 }
 
 /**
- * Page 1 as it will print: a white sheet in the chosen page size, with the image placed by the
- * same [placeImage] math the PDF uses (margins, landscape turn, Fit to image), in the chosen color.
+ * Every page as it will print, one at a time (swipe): a white sheet in the chosen page size, with
+ * the image placed by the same [placeImage] math the PDF uses, in the chosen color and filter, at
+ * the PDF's own resolution. Tap a page (or Edit edges) to re-crop it; Rotate turns it.
  */
 @Composable
-private fun Preview(firstPage: String?, options: PdfOptions) {
+private fun Previews(
+    pages: List<Page>,
+    options: PdfOptions,
+    onOpenPage: (Long) -> Unit,
+    onRotatePage: (Long) -> Unit,
+    initialPage: Int,
+    onPageChange: (Int) -> Unit,
+) {
+    // Starts where the user was, e.g. after Edit edges, instead of back at page 1.
+    val pagerState = rememberPagerState(initialPage = initialPage.coerceIn(0, maxOf(0, pages.size - 1))) { pages.size }
+    LaunchedEffect(pagerState.currentPage) { onPageChange(pagerState.currentPage) }
+    val current = pages.getOrNull(pagerState.currentPage)
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        HorizontalPager(
+            state = pagerState,
+            key = { pages[it].id },
+            pageSpacing = 12.dp,
+            modifier = Modifier.fillMaxWidth().height(340.dp),
+        ) { index ->
+            val page = pages[index]
+            PagePreview(page, index, pages.size, options) { onOpenPage(page.id) }
+        }
+        Text(
+            stringResource(R.string.page_of, pagerState.currentPage + 1, pages.size),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+        )
+        if (current != null) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = { onRotatePage(current.id) }, shape = CircleShape, modifier = Modifier.weight(1f)) {
+                    Icon(painterResource(R.drawable.ic_rotate), null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.rotate), maxLines = 1)
+                }
+                OutlinedButton(onClick = { onOpenPage(current.id) }, shape = CircleShape, modifier = Modifier.weight(1f)) {
+                    Icon(painterResource(R.drawable.ic_crop), null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.edit_edges), maxLines = 1)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PagePreview(page: Page, index: Int, count: Int, options: PdfOptions, onClick: () -> Unit) {
     val context = LocalContext.current
     val exporter = remember { PdfExporter(context) }
-    val color = options.color
-    val image by produceState<ImageBitmap?>(null, firstPage, color) {
-        value = null
-        value = firstPage?.let { exporter.preview(it, color)?.asImageBitmap() }
+    // Keep showing the last picture while a new one is made, so changing a setting doesn't flash.
+    var image by remember(page.id) { mutableStateOf<ImageBitmap?>(null) }
+    var loading by remember(page.id) { mutableStateOf(true) }
+    LaunchedEffect(page.uri, page.rotation, options.color, options.darkness, options.dpi, options.pageSize) {
+        loading = true
+        exporter.preview(page, options)?.asImageBitmap()?.let { image = it }
+        loading = false
     }
     Box(
-        Modifier.fillMaxWidth().height(220.dp).clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainer),
+        Modifier.fillMaxSize().clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.surfaceContainer),
         contentAlignment = Alignment.Center,
     ) {
         val img = image
-        if (img == null) {
-            CircularProgressIndicator(Modifier.size(28.dp))
-        } else {
+        if (img != null) {
             val place = placeImage(options.pageSize, img.width, img.height, options.margins)
-            val description = stringResource(R.string.preview)
+            val description = stringResource(R.string.page_of, index + 1, count)
             Canvas(
                 Modifier
                     .padding(14.dp)
                     .aspectRatio(place.pageW / place.pageH, matchHeightConstraintsFirst = place.pageH >= place.pageW)
+                    .clickable(onClick = onClick)
                     .semantics { contentDescription = description },
             ) {
                 val scale = size.width / place.pageW
@@ -227,10 +295,30 @@ private fun Preview(firstPage: String?, options: PdfOptions) {
                     img,
                     dstOffset = IntOffset((place.x * scale).roundToInt(), ((place.pageH - place.y - place.h) * scale).roundToInt()),
                     dstSize = IntSize((place.w * scale).roundToInt().coerceAtLeast(1), (place.h * scale).roundToInt().coerceAtLeast(1)),
-                    filterQuality = FilterQuality.Medium,
+                    filterQuality = FilterQuality.High,
                 )
             }
         }
+        if (loading) CircularProgressIndicator(Modifier.size(28.dp))
+    }
+}
+
+/** Lighter ↔ darker for Grayscale and Black & White; applied when the finger lifts. */
+@Composable
+private fun DarknessSlider(darkness: Float, onChange: (Float) -> Unit) {
+    var level by remember(darkness) { mutableFloatStateOf(darkness) }
+    val label = stringResource(R.string.darkness)
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.lighter), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Slider(
+            value = level,
+            onValueChange = { level = it },
+            onValueChangeFinished = { onChange(level) },
+            valueRange = -1f..1f,
+            steps = 7,
+            modifier = Modifier.weight(1f).padding(horizontal = 12.dp).semantics { contentDescription = label },
+        )
+        Text(stringResource(R.string.darker), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

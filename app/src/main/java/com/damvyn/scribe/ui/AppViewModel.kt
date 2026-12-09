@@ -55,6 +55,12 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     var export by mutableStateOf<ExportState>(ExportState.Idle)
         private set
 
+    /** Save screen settings, kept while the user goes back to edit and saves again. */
+    var options by mutableStateOf(PdfOptions())
+
+    /** The file name typed on the Save screen; null until then (a dated default is used). */
+    var fileName by mutableStateOf<String?>(null)
+
     init {
         // Leftover photos from an earlier session with no PDF in progress.
         if (pages.isEmpty()) store.clearAll()
@@ -74,11 +80,15 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         message = null
     }
 
-    /** Photos from the gallery: add them now, crop each to its page in the background. */
-    fun addGalleryImages(uris: List<String>) = addAndAutoCrop(uris)
+    /**
+     * Images from the gallery: add them now, and crop each to its page in the background, but only
+     * when it is clearly a photo of paper on a background. Flat scans and screenshots stay as
+     * they are.
+     */
+    fun addGalleryImages(uris: List<String>) = addAndAutoCrop(uris, requireBackground = true)
 
     /** A photo from the built-in camera: add it now, crop it to the page in the background. */
-    fun addCameraPhoto(uri: String) = addAndAutoCrop(listOf(uri))
+    fun addCameraPhoto(uri: String) = addAndAutoCrop(listOf(uri), requireBackground = false)
 
     /**
      * Adds the photos, then looks for a page in each one (OpenCV) and crops to it. A photo with no
@@ -87,7 +97,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
      */
     private val cropSlots = Semaphore(2)
 
-    private fun addAndAutoCrop(uris: List<String>) {
+    private fun addAndAutoCrop(uris: List<String>, requireBackground: Boolean) {
         val before = pages.pages.map { it.id }.toSet()
         val next = pages.add(uris)
         if (next === pages) return
@@ -95,7 +105,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         next.pages.filter { it.id !in before }.forEach { page ->
             runOn(page.id) {
                 // At most two at a time: each decodes a full-size photo.
-                cropSlots.withPermit { processor.autoCrop(page.uri) }?.let { cropped ->
+                cropSlots.withPermit { processor.autoCrop(page.uri, requireBackground) }?.let { cropped ->
                     updatePages(pages.update(page.id) { it.copy(uri = cropped.uri, corners = cropped.corners) })
                 }
             }
@@ -138,17 +148,16 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     /** Creates the PDF from the current pages. [target] null means Downloads/Scribe. */
     fun savePdf(options: PdfOptions, fileName: String, target: Uri?) {
         if (export is ExportState.Working || pages.isEmpty()) return
-        val uris = pages.pages.map { it.uri }
-        export = ExportState.Working(0, uris.size)
+        val toSave = pages.pages
+        export = ExportState.Working(0, toSave.size)
         viewModelScope.launch {
             try {
-                val saved = exporter.save(uris, options, fileName, target) { done ->
-                    export = ExportState.Working(done, uris.size)
+                val saved = exporter.save(toSave, options, fileName, target) { done ->
+                    export = ExportState.Working(done, toSave.size)
                 }
-                val pdf = RecentPdf(saved.uri.toString(), saved.name, uris.size, saved.sizeBytes, System.currentTimeMillis())
+                val pdf = RecentPdf(saved.uri.toString(), saved.name, toSave.size, saved.sizeBytes, System.currentTimeMillis())
                 storeRecents(RecentPdf.add(recents, pdf))
-                // The photos are in the PDF now; free the space.
-                discard()
+                // The pages stay until Finish, so the user can go back, fix a page and save again.
                 export = ExportState.Done(pdf, inDownloads = target == null)
             } catch (e: CancellationException) {
                 throw e
@@ -159,9 +168,19 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         }
     }
 
+    /** Done screen → Back to edit: keep the pages and options. */
     fun exportFinished() {
         export = ExportState.Idle
     }
+
+    /** Done screen → Finish: the PDF is saved; free the photos and start fresh next time. */
+    fun finish() {
+        export = ExportState.Idle
+        fileName = null
+        discard()
+    }
+
+    fun rotatePage(id: Long) = updatePages(pages.rotate(id))
 
     fun forgetRecent(uri: String) = storeRecents(recents.filterNot { it.uri == uri })
 

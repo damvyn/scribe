@@ -6,11 +6,13 @@ import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
+import android.graphics.Matrix
 import android.net.Uri
 import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import com.damvyn.scribe.pages.Page
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -31,7 +33,7 @@ class PdfExporter(context: Context) {
      * (Android adds " (1)" if the name is taken); otherwise into the document the user chose.
      */
     suspend fun save(
-        pages: List<String>,
+        pages: List<Page>,
         options: PdfOptions,
         fileName: String,
         target: Uri?,
@@ -52,7 +54,7 @@ class PdfExporter(context: Context) {
         }
     }
 
-    private suspend fun write(pages: List<String>, options: PdfOptions, title: String, out: OutputStream, onProgress: (Int) -> Unit) {
+    private suspend fun write(pages: List<Page>, options: PdfOptions, title: String, out: OutputStream, onProgress: (Int) -> Unit) {
         val writer = PdfWriter(out)
         val maxSide = maxImageSide(options.pageSize, options.dpi)
         pages.forEachIndexed { i, page ->
@@ -61,14 +63,15 @@ class PdfExporter(context: Context) {
             try {
                 val place = placeImage(options.pageSize, bitmap.width, bitmap.height, options.margins)
                 val image = when (options.color) {
-                    ColorMode.Original -> {
-                        val jpeg = ByteArrayOutputStream()
-                        bitmap.compress(Bitmap.CompressFormat.JPEG, options.quality.jpegQuality, jpeg)
-                        PdfImage.jpeg(jpeg.toByteArray(), bitmap.width, bitmap.height)
+                    ColorMode.Original -> jpeg(bitmap, options)
+                    ColorMode.Grayscale -> {
+                        val gray = BlackWhite.grayscale(bitmap, options.darkness) ?: error("Filter unavailable")
+                        val shaded = grayBitmap(gray, bitmap.width, bitmap.height)
+                        try { jpeg(shaded, options) } finally { shaded.recycle() }
                     }
                     ColorMode.BlackWhite -> {
-                        val gray = BlackWhite.convert(bitmap) ?: error("Black & white conversion unavailable")
-                        PdfImage.bilevel(packBits(gray, bitmap.width, bitmap.height), bitmap.width, bitmap.height)
+                        val bw = BlackWhite.blackWhite(bitmap, options.darkness) ?: error("Filter unavailable")
+                        PdfImage.bilevel(packBits(bw, bitmap.width, bitmap.height), bitmap.width, bitmap.height)
                     }
                 }
                 writer.addPage(image, place)
@@ -80,17 +83,45 @@ class PdfExporter(context: Context) {
         writer.finish(title)
     }
 
-    /** A small picture of how [uri] will look in the PDF with [color]. */
-    suspend fun preview(uri: String, color: ColorMode, maxSide: Int = 700): Bitmap? = withContext(Dispatchers.Default) {
-        val bitmap = decode(uri, maxSide) ?: return@withContext null
-        if (color == ColorMode.Original) return@withContext bitmap
-        val gray = BlackWhite.convert(bitmap)
+    private fun jpeg(bitmap: Bitmap, options: PdfOptions): PdfImage {
+        val jpeg = ByteArrayOutputStream()
+        bitmap.compress(Bitmap.CompressFormat.JPEG, options.quality.jpegQuality, jpeg)
+        return PdfImage.jpeg(jpeg.toByteArray(), bitmap.width, bitmap.height)
+    }
+
+    /**
+     * [page] as it will look in the PDF with [options]: same rotation, filter and resolution
+     * (capped at [maxSide]), so faint text that breaks up in the PDF breaks up here too.
+     */
+    suspend fun preview(page: Page, options: PdfOptions, maxSide: Int = 1600): Bitmap? = withContext(Dispatchers.Default) {
+        val bitmap = decode(page, minOf(maxSide, maxImageSide(options.pageSize, options.dpi))) ?: return@withContext null
         val w = bitmap.width
         val h = bitmap.height
+        val filtered = when (options.color) {
+            ColorMode.Original -> return@withContext bitmap
+            ColorMode.Grayscale -> BlackWhite.grayscale(bitmap, options.darkness)
+            ColorMode.BlackWhite -> BlackWhite.blackWhite(bitmap, options.darkness)
+        }
         bitmap.recycle()
-        gray ?: return@withContext null
-        val pixels = IntArray(w * h) { if ((gray[it].toInt() and 0xFF) >= 128) -1 else 0xFF000000.toInt() }
-        Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
+        filtered?.let { grayBitmap(it, w, h) }
+    }
+
+    /** One byte per pixel (0 black … 255 white) as an opaque bitmap. */
+    private fun grayBitmap(gray: ByteArray, w: Int, h: Int): Bitmap {
+        val pixels = IntArray(w * h) {
+            val v = gray[it].toInt() and 0xFF
+            (0xFF shl 24) or (v shl 16) or (v shl 8) or v
+        }
+        return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    /** Decodes [page] upright and turned by its rotation, longest side at most [maxSide]. */
+    private fun decode(page: Page, maxSide: Int): Bitmap? {
+        val bitmap = decode(page.uri, maxSide) ?: return null
+        if (page.rotation == 0) return bitmap
+        val turned = Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(page.rotation.toFloat()) }, true)
+        if (turned !== bitmap) bitmap.recycle()
+        return turned
     }
 
     /** Decodes upright (EXIF applied), scaled so the longest side is at most [maxSide]. */

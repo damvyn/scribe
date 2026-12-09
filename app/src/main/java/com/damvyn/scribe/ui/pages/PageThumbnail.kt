@@ -2,7 +2,9 @@ package com.damvyn.scribe.ui.pages
 
 import androidx.core.net.toUri
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.ImageDecoder
+import android.graphics.Matrix
 import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -42,14 +44,20 @@ private sealed interface Thumb {
 }
 
 @Composable
-fun PageThumbnail(uri: String, modifier: Modifier = Modifier, contentScale: ContentScale = ContentScale.Crop) {
+fun PageThumbnail(
+    uri: String,
+    modifier: Modifier = Modifier,
+    rotation: Int = 0,
+    contentScale: ContentScale = ContentScale.Crop,
+) {
     val context = LocalContext.current.applicationContext
-    val thumb by produceState<Thumb>(thumbnailCache.get(uri)?.let(Thumb::Ready) ?: Thumb.Loading, uri) {
+    val key = "$rotation|$uri"
+    val thumb by produceState<Thumb>(thumbnailCache.get(key)?.let(Thumb::Ready) ?: Thumb.Loading, key) {
         // produceState keeps the previous image when uri changes, so look up this uri itself.
-        thumbnailCache.get(uri)?.let { value = Thumb.Ready(it); return@produceState }
+        thumbnailCache.get(key)?.let { value = Thumb.Ready(it); return@produceState }
         value = Thumb.Loading
-        value = withContext(Dispatchers.IO) { decodeThumbnail(context, uri) }
-            ?.also { thumbnailCache.put(uri, it) }
+        value = withContext(Dispatchers.IO) { decodeThumbnail(context, uri, rotation) }
+            ?.also { thumbnailCache.put(key, it) }
             ?.let(Thumb::Ready)
             ?: Thumb.Failed
     }
@@ -88,13 +96,18 @@ fun PageThumbnail(uri: String, modifier: Modifier = Modifier, contentScale: Cont
  * Decodes a downsampled copy (longest side at least [minSide] px, power-of-two sampling).
  * ImageDecoder applies the photo's EXIF rotation, so portrait photos show upright.
  */
-private fun decodeThumbnail(context: Context, uri: String, minSide: Int = 360): ImageBitmap? =
+private fun decodeThumbnail(context: Context, uri: String, rotation: Int, minSide: Int = 360): ImageBitmap? =
     runCatching {
         val source = ImageDecoder.createSource(context.contentResolver, uri.toUri())
-        ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+        val bitmap = ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+            decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             val longest = maxOf(info.size.width, info.size.height)
             var sample = 1
             while (longest / (sample * 2) >= minSide) sample *= 2
             decoder.setTargetSampleSize(sample)
-        }.asImageBitmap()
+        }
+        val turned = if (rotation == 0) bitmap else {
+            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, Matrix().apply { postRotate(rotation.toFloat()) }, true)
+        }
+        turned.asImageBitmap()
     }.getOrNull()

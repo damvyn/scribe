@@ -18,18 +18,21 @@ class PageProcessor(context: Context, private val store: PageStore) {
 
     data class Cropped(val uri: String, val corners: Quad)
 
-    suspend fun detect(source: String): Quad? = withContext(Dispatchers.Default) {
+    suspend fun detect(source: String, requireBackground: Boolean = false): Quad? = withContext(Dispatchers.Default) {
         val small = decode(source, maxSide = 1000) ?: return@withContext null
         try {
-            DocumentDetector.detect(small)
+            DocumentDetector.detect(small, requireBackground)
         } finally {
             small.recycle()
         }
     }
 
-    /** Detects and crops; null if no page was found (the photo is then used as it is). */
-    suspend fun autoCrop(source: String): Cropped? {
-        val corners = detect(source) ?: return null
+    /**
+     * Detects and crops; null if no page was found (the photo is then used as it is).
+     * [requireBackground]: see [DocumentDetector.detect].
+     */
+    suspend fun autoCrop(source: String, requireBackground: Boolean = false): Cropped? {
+        val corners = detect(source, requireBackground) ?: return null
         val uri = crop(source, corners) ?: return null
         return Cropped(uri, corners)
     }

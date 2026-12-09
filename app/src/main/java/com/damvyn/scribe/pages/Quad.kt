@@ -88,6 +88,15 @@ fun pickBestQuad(candidates: List<List<Pt>>, minArea: Float = 0.15f, maxArea: Fl
         .maxByOrNull { it.area() }
 
 /**
+ * True if a page outline covering [area] of the image looks like a sheet of paper photographed on
+ * a background: some background is visible around it, and the paper ([insideMean], 0–255) is
+ * clearly brighter than what is around it ([outsideMean]). In a flat scan or screenshot, a box
+ * inside the page (a table, a frame) has white paper around it, so it is rejected.
+ */
+fun isPaperOnBackground(area: Float, insideMean: Double, outsideMean: Double): Boolean =
+    area <= 0.92f && insideMean - outsideMean >= 30.0
+
+/**
  * Pixel size of the straightened page cut from a [width]×[height] photo:
  * the longer of each pair of opposite edges.
  */

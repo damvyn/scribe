@@ -4,12 +4,14 @@ package com.damvyn.scribe.pages
  * One page of the PDF being built.
  * [uri] is the image shown and used in the PDF (the cropped page, if cropped);
  * [source] is the original photo; [corners] is the crop applied to [source], or null if uncropped.
+ * [rotation] (0, 90, 180 or 270, clockwise) is applied after the crop, when the page is drawn.
  */
 data class Page(
     val id: Long,
     val uri: String,
     val source: String = uri,
     val corners: Quad? = null,
+    val rotation: Int = 0,
 )
 
 /**
@@ -38,6 +40,9 @@ data class PageList(
         return copy(pages = pages.map { if (it.id == id) change(it).copy(id = id) else it })
     }
 
+    /** Turns a page a quarter turn clockwise. */
+    fun rotate(id: Long): PageList = update(id) { it.copy(rotation = (it.rotation + 90) % 360) }
+
     fun remove(id: Long): PageList {
         val kept = pages.filterNot { it.id == id }
         return if (kept.size == pages.size) this else copy(pages = kept)
@@ -60,7 +65,7 @@ data class PageList(
     }
 
     /** Text form for saving across process death: one string per page. */
-    fun encode(): List<String> = pages.map { listOf(it.uri, it.source, it.corners?.encode().orEmpty()).joinToString(SEP) }
+    fun encode(): List<String> = pages.map { listOf(it.uri, it.source, it.corners?.encode().orEmpty(), it.rotation.toString()).joinToString(SEP) }
 
     companion object {
         // URIs never contain a newline, so it is a safe separator.
@@ -72,8 +77,9 @@ data class PageList(
             var id = 1L
             val pages = saved.mapNotNull { line ->
                 val parts = line.split(SEP)
-                if (parts.size != 3 || parts[0].isEmpty()) return@mapNotNull null
-                Page(id++, uri = parts[0], source = parts[1].ifEmpty { parts[0] }, corners = Quad.decode(parts[2]))
+                if (parts.size !in 3..4 || parts[0].isEmpty()) return@mapNotNull null
+                val rotation = parts.getOrNull(3)?.toIntOrNull()?.takeIf { it in listOf(0, 90, 180, 270) } ?: 0
+                Page(id++, uri = parts[0], source = parts[1].ifEmpty { parts[0] }, corners = Quad.decode(parts[2]), rotation = rotation)
             }
             return PageList(pages, id)
         }
