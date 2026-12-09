@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -65,7 +67,9 @@ private const val ADD_TILE_KEY = "add-page"
 @Composable
 fun PagesScreen(
     pages: PageList,
+    processing: Set<Long>,
     onPagesChange: (PageList) -> Unit,
+    onOpenPage: (Long) -> Unit,
     onCamera: () -> Unit,
     onGallery: () -> Unit,
     onBack: () -> Unit,
@@ -149,6 +153,8 @@ fun PagesScreen(
                         page = page,
                         number = index + 1,
                         dragging = dragging,
+                        busy = page.id in processing,
+                        onOpen = { onOpenPage(page.id) },
                         onRemove = { removePage(page, index) },
                         // Same modifier structure whether dragging or not, so the drag
                         // gesture isn't restarted when the item starts moving.
@@ -198,15 +204,23 @@ private fun PageTile(
     page: Page,
     number: Int,
     dragging: Boolean,
+    busy: Boolean,
+    onOpen: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
         modifier
             .aspectRatio(3f / 4f)
-            .clip(MaterialTheme.shapes.medium),
+            .clip(MaterialTheme.shapes.medium)
+            .clickable(onClickLabel = stringResource(R.string.open_page, number), onClick = onOpen),
     ) {
         PageThumbnail(page.uri, Modifier.fillMaxSize())
+        if (busy) {
+            Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(Modifier.size(28.dp), strokeWidth = 3.dp)
+            }
+        }
         Surface(
             shape = CircleShape,
             color = MaterialTheme.colorScheme.primary,

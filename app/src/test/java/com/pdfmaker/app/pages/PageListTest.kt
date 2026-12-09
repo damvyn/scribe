@@ -81,4 +81,46 @@ class PageListTest {
         assertTrue(PageList().isEmpty())
         assertEquals(0, PageList().size)
     }
+
+    @Test
+    fun updateChangesOnePageAndKeepsItsId() {
+        val list = PageList.of(listOf("a", "b"))
+        val b = list.pages[1]
+        val q = Quad.FULL.withCorner(0, Pt(0.1f, 0.1f))
+        val next = list.update(b.id) { it.copy(id = 999, uri = "b-crop", corners = q) }
+        assertEquals(listOf("a", "b-crop"), next.uris())
+        assertEquals(b.id, next.pages[1].id)
+        assertEquals("b", next.pages[1].source)
+        assertEquals(q, next.pages[1].corners)
+    }
+
+    @Test
+    fun updateOfRemovedPageDoesNothing() {
+        val list = PageList.of(listOf("a"))
+        assertSame(list, list.update(42) { it.copy(uri = "x") })
+    }
+
+    @Test
+    fun addSkipsPhotosAlreadyUsedAsSource() {
+        val list = PageList.of(listOf("photo")).let { l -> l.update(l.pages[0].id) { it.copy(uri = "crop") } }
+        assertSame(list, list.add(listOf("photo")))
+        assertSame(list, list.add(listOf("crop")))
+    }
+
+    @Test
+    fun encodeDecodeKeepsUrisSourcesAndCorners() {
+        val q = Quad(Pt(0.1f, 0.2f), Pt(0.9f, 0.2f), Pt(0.9f, 0.8f), Pt(0.1f, 0.8f))
+        val list = PageList.of(listOf("content://x/1", "content://x/2"))
+            .let { l -> l.update(l.pages[0].id) { it.copy(uri = "content://x/crop1", corners = q) } }
+        val back = PageList.decode(list.encode())
+        assertEquals(list.pages.map { Triple(it.uri, it.source, it.corners) }, back.pages.map { Triple(it.uri, it.source, it.corners) })
+        // New pages after decoding still get unique ids.
+        val more = back.add(listOf("content://x/3"))
+        assertEquals(3, more.pages.map { it.id }.toSet().size)
+    }
+
+    @Test
+    fun decodeSkipsBrokenEntries() {
+        assertEquals(0, PageList.decode(listOf("", "only-one-part")).size)
+    }
 }

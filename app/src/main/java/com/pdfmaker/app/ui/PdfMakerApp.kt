@@ -13,102 +13,89 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pdfmaker.app.R
 import com.pdfmaker.app.pages.CameraExit
-import com.pdfmaker.app.pages.PageList
-import com.pdfmaker.app.pages.PageStore
 import com.pdfmaker.app.pages.cameraExit
+import com.pdfmaker.app.ui.adjust.AdjustScreen
 import com.pdfmaker.app.ui.camera.CameraScreen
 import com.pdfmaker.app.ui.home.HomeScreen
 import com.pdfmaker.app.ui.pages.PagesScreen
 import com.pdfmaker.app.ui.scan.rememberDocumentScanner
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
-private enum class Screen { Home, Pages, Camera }
-
-/** Saves the page list across rotation and process death (as the list of image URIs). */
-private val PageListSaver = listSaver<PageList, String>(
-    save = { list -> list.pages.map { it.uri } },
-    restore = { uris -> PageList.of(uris) },
-)
+private enum class Screen { Home, Pages, Camera, Adjust }
 
 /** Top-level screen switching. The app is small enough not to need a navigation library. */
 @Composable
-fun PdfMakerApp() {
+fun PdfMakerApp(vm: AppViewModel = viewModel()) {
     val context = LocalContext.current
-    val store = remember { PageStore(context) }
+    val pages = vm.pages
     var screen by rememberSaveable { mutableStateOf(Screen.Home) }
-    var pages by rememberSaveable(stateSaver = PageListSaver) { mutableStateOf(PageList()) }
+    var adjustId by rememberSaveable { mutableLongStateOf(-1L) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
-    // Leftover camera photos from an earlier session with no PDF in progress.
-    LaunchedEffect(Unit) {
-        if (pages.isEmpty()) store.clearAll()
+
+    vm.message?.let { msg ->
+        LaunchedEffect(msg) {
+            Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+            vm.messageShown()
+        }
     }
 
     // System photo picker: no storage permission needed (see CLAUDE.md).
     val picker = rememberLauncherForActivityResult(PickMultipleVisualMedia()) { uris: List<Uri> ->
         if (uris.isNotEmpty()) {
-            pages = pages.add(uris.map(Uri::toString))
+            vm.addGalleryImages(uris.map(Uri::toString))
             screen = Screen.Pages
         }
     }
     val openGallery = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
 
-    // Camera button: Google's document scanner (crops to the page). If it can't run on this
-    // phone (e.g. no Google Play services), fall back to the app's own camera.
-    val scope = rememberCoroutineScope()
+    // Camera button: Google's document scanner where Play services support it; otherwise
+    // the app's own camera, which detects and crops the page itself (OpenCV).
     val openCamera = rememberDocumentScanner(
         onPages = { scanned ->
-            scope.launch {
-                val uris = withContext(Dispatchers.IO) {
-                    scanned.mapNotNull { store.import(it) }.map { store.uriFor(it).toString() }
-                }
-                if (uris.size < scanned.size) {
-                    Toast.makeText(context, R.string.photo_not_saved, Toast.LENGTH_SHORT).show()
-                }
-                if (uris.isNotEmpty()) {
-                    pages = pages.add(uris)
-                    screen = Screen.Pages
-                }
-            }
+            vm.addScannedPages(scanned)
+            screen = Screen.Pages
         },
         onUnavailable = { screen = Screen.Camera },
     )
+
     fun leaveCamera() {
         screen = when (cameraExit(pages.size)) {
             CameraExit.Pages -> Screen.Pages
             CameraExit.Home -> Screen.Home
         }
     }
-
     fun leavePages() {
         if (pages.isEmpty()) screen = Screen.Home else confirmDiscard = true
     }
     BackHandler(enabled = screen == Screen.Pages) { leavePages() }
     BackHandler(enabled = screen == Screen.Camera) { leaveCamera() }
+    BackHandler(enabled = screen == Screen.Adjust) { screen = Screen.Pages }
 
     when (screen) {
         Screen.Home -> HomeScreen(onCamera = openCamera, onGallery = openGallery)
         Screen.Camera -> CameraScreen(
-            store = store,
+            store = vm.store,
             pageCount = pages.size,
             lastPhoto = pages.pages.lastOrNull()?.uri,
-            onPhoto = { pages = pages.add(listOf(it)) },
+            onPhoto = vm::addCameraPhoto,
             onDone = ::leaveCamera,
         )
         Screen.Pages -> PagesScreen(
             pages = pages,
-            onPagesChange = { pages = it },
+            processing = vm.processing,
+            onPagesChange = vm::updatePages,
+            onOpenPage = { id ->
+                adjustId = id
+                screen = Screen.Adjust
+            },
             onCamera = openCamera,
             onGallery = openGallery,
             onBack = ::leavePages,
@@ -116,6 +103,22 @@ fun PdfMakerApp() {
                 Toast.makeText(context, R.string.coming_soon_save, Toast.LENGTH_SHORT).show()
             },
         )
+        Screen.Adjust -> {
+            val page = pages.find(adjustId)
+            if (page == null) {
+                LaunchedEffect(Unit) { screen = Screen.Pages }
+            } else {
+                AdjustScreen(
+                    page = page,
+                    detect = vm::detect,
+                    onApply = { corners ->
+                        vm.applyCorners(page.id, corners)
+                        screen = Screen.Pages
+                    },
+                    onCancel = { screen = Screen.Pages },
+                )
+            }
+        }
     }
 
     if (confirmDiscard) {
@@ -126,8 +129,7 @@ fun PdfMakerApp() {
             confirmButton = {
                 TextButton(onClick = {
                     confirmDiscard = false
-                    pages = PageList()
-                    store.clearAll()
+                    vm.discard()
                     screen = Screen.Home
                 }) { Text(stringResource(R.string.discard)) }
             },

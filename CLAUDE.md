@@ -30,7 +30,8 @@ Use the Gradle wrapper via `.\gradlew.bat` (or `./gradlew` from Git Bash):
 - No system Java is installed: set `JAVA_HOME` to Android Studio's bundled JDK first (`$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"`).
 - `adb` is not on PATH: use `$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe`. To screenshot the phone, run `adb exec-out screencap -p > file.png`. If the image is black, the phone is locked; ask the user to unlock it.
 - `compileSdk` must be API 37.2 (`release(37) { minorApiLevel = 2 }`): the current Compose libraries won't build against 37.0.
-- The test phone runs Android 13 (API 33, the minimum), at 720×1600. Its system UI is in Ukrainian, so the photo picker's buttons are not in English.
+- Second test phone: Xiaomi Mi 10 (serial `7c5d4731`, Android 13, real Google Play services, 1080×2340). Use it to test Google's scanner path. When two phones are connected, pass `adb -s <serial>`. On Xiaomi, installing over USB needs Developer options → "Install via USB" turned on, plus tapping Install on the phone.
+- First test phone: Android 13 (API 33, the minimum), at 720×1600. Its system UI is in Ukrainian, so the photo picker's buttons are not in English.
 - Testing on the phone with adb: debug builds take about 5 s to start, so wait before tapping. Test images are in `/sdcard/Pictures/PDFMakerTest/` and show first in the picker; the other photos are the user's own, so don't select them. `input draganddrop x1 y1 x2 y2 1500` does a long-press drag, while `input swipe` and `input motionevent` don't trigger a long press.
 - The test phone's camera app (LineageOS Aperture) doesn't draw the Cancel/Confirm buttons on its review screen. This is why the app has its own camera. To list the app's saved camera photos, run `adb shell run-as com.pdfmaker.app ls files/pages`.
 
@@ -38,7 +39,10 @@ Use the Gradle wrapper via `.\gradlew.bat` (or `./gradlew` from Git Bash):
 
 - Gallery: use the system Photo Picker (`ActivityResultContracts.PickMultipleVisualMedia`). It needs **no** runtime permission. Don't request `READ_MEDIA_IMAGES` or `READ_EXTERNAL_STORAGE`.
 - Camera button: opens Google's ML Kit Document Scanner (`ui/scan/DocumentScanner.kt`, chosen by the user 2026-12-09). It finds the page edges, crops and straightens each page, and supports several pages in a row. It runs in Google Play services, so it needs no `CAMERA` permission of our own. Its JPEGs are copied into `files/pages/` (`PageStore.import`).
-- If the scanner can't start (no Play services), the app falls back to its own CameraX camera (`ui/camera/CameraScreen.kt`). That camera requests `CAMERA` at runtime and binds with the PreviewView viewport, so photos match the viewfinder.
+- If the scanner can't start, the app falls back to its own CameraX camera (`ui/camera/CameraScreen.kt`). This happens with no Play services, and also with microG, which the user's test phone has. That camera requests `CAMERA` at runtime and binds with the PreviewView viewport, so photos match the viewfinder.
+- Page detection for our own camera uses OpenCV 5.1 (`pages/DocumentDetector.kt`); the user accepted its ~33 MB size. Contour functions such as `approxPolyDP` and `contourArea` are in `org.opencv.geometry.Geometry` in OpenCV 5, not in `Imgproc`. The straightening is done with Android `Matrix.setPolyToPoly` (`PageProcessor`). The pure corner math is in `pages/Quad.kt` and is unit-tested.
+- `abiFilters` keeps only `arm64-v8a` and `armeabi-v7a`. Add `x86_64` to run on the emulator.
+- App state (the page list and background crop jobs) lives in `ui/AppViewModel.kt` with a `SavedStateHandle`. A `Page` keeps `uri` (shown and used), `source` (the original photo) and `corners` (the crop applied, as normalized `Quad` coordinates), so pages can be re-cropped from the original.
 - App-owned photos are referenced as `FileProvider` `content://` URIs (`PageStore`) and deleted on discard or on a fresh start.
 - Write output PDFs through `MediaStore` (Downloads/Documents) or the Storage Access Framework (`CreateDocument`). Don't use raw file paths on shared storage.
 - Decode images downsampled and rotate them by their EXIF orientation before drawing them onto PDF pages, so large camera photos don't cause out-of-memory errors.

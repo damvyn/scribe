@@ -1,0 +1,124 @@
+package com.pdfmaker.app.ui
+
+import android.app.Application
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
+import com.pdfmaker.app.R
+import com.pdfmaker.app.pages.PageList
+import com.pdfmaker.app.pages.PageProcessor
+import com.pdfmaker.app.pages.PageStore
+import com.pdfmaker.app.pages.Quad
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Holds the PDF being built. Lives across screen rotation, so background cropping isn't lost,
+ * and saves the page list so it also survives Android closing the app in the background.
+ */
+class AppViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
+    val store = PageStore(app)
+    private val processor = PageProcessor(app, store)
+
+    var pages by mutableStateOf(PageList.decode(saved.get<List<String>>(KEY_PAGES).orEmpty()))
+        private set
+
+    /** Pages currently being detected or cropped (show a spinner on them). */
+    var processing by mutableStateOf(emptySet<Long>())
+        private set
+
+    /** A short message for the UI to show once (string resource id). */
+    var message by mutableStateOf<Int?>(null)
+        private set
+
+    init {
+        // Leftover photos from an earlier session with no PDF in progress.
+        if (pages.isEmpty()) store.clearAll()
+    }
+
+    fun updatePages(next: PageList) {
+        pages = next
+        saved[KEY_PAGES] = ArrayList(next.encode())
+    }
+
+    fun messageShown() {
+        message = null
+    }
+
+    fun addGalleryImages(uris: List<String>) = updatePages(pages.add(uris))
+
+    /** A photo from the built-in camera: add it now, crop it to the page in the background. */
+    fun addCameraPhoto(uri: String) {
+        val next = pages.add(listOf(uri))
+        if (next === pages) return
+        updatePages(next)
+        val id = next.pages.last().id
+        runOn(id) {
+            processor.autoCrop(uri)?.let { cropped ->
+                updatePages(pages.update(id) { it.copy(uri = cropped.uri, corners = cropped.corners) })
+            }
+        }
+    }
+
+    /** Pages from Google's scanner, already cropped: copy them into the app's own folder. */
+    fun addScannedPages(scanned: List<Uri>) {
+        viewModelScope.launch {
+            val uris = withContext(Dispatchers.IO) {
+                scanned.mapNotNull { store.import(it) }.map { store.uriFor(it).toString() }
+            }
+            if (uris.size < scanned.size) message = R.string.photo_not_saved
+            updatePages(pages.add(uris))
+        }
+    }
+
+    suspend fun detect(source: String): Quad? = processor.detect(source)
+
+    /** Re-crops a page with corners the user adjusted; null means "use the whole photo". */
+    fun applyCorners(id: Long, corners: Quad?) {
+        val page = pages.find(id) ?: return
+        if (corners == null) {
+            updatePages(pages.update(id) { it.copy(uri = it.source, corners = null) })
+            deleteCrop(page.uri, page.source)
+            return
+        }
+        if (corners == page.corners) return
+        runOn(id) {
+            val uri = processor.crop(page.source, corners)
+            if (uri == null) {
+                message = R.string.crop_failed
+            } else {
+                updatePages(pages.update(id) { it.copy(uri = uri, corners = corners) })
+                deleteCrop(page.uri, page.source)
+            }
+        }
+    }
+
+    fun discard() {
+        updatePages(PageList())
+        store.clearAll()
+    }
+
+    private fun deleteCrop(uri: String, source: String) {
+        if (uri != source) store.delete(uri)
+    }
+
+    private fun runOn(id: Long, work: suspend () -> Unit) {
+        processing = processing + id
+        viewModelScope.launch {
+            try {
+                work()
+            } finally {
+                processing = processing - id
+            }
+        }
+    }
+
+    private companion object {
+        const val KEY_PAGES = "pages"
+    }
+}

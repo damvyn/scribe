@@ -7,7 +7,7 @@
     <string name="open_gallery">Choose from gallery</string>
     <string name="new_pdf_title">New PDF · %1$d pages</string>
     <string name="new_pdf_title_one">New PDF · 1 page</string>
-    <string name="reorder_hint">Long-press and drag a page to move it</string>
+    <string name="reorder_hint">Tap a page to adjust its edges. Long-press and drag to move it.</string>
     <string name="add_page">Add page</string>
     <string name="remove_page">Remove page %1$d</string>
     <string name="page_removed">Page removed</string>
@@ -35,4 +35,10 @@
     <string name="allow_camera">Allow camera</string>
     <string name="camera_permission_blocked">Camera access is turned off for PDF Maker. Turn it on in Settings → Apps → PDF Maker → Permissions.</string>
     <string name="open_settings">Open settings</string>
+    <string name="adjust_title">Adjust edges</string>
+    <string name="full_photo">Full photo</string>
+    <string name="auto_detect">Auto</string>
+    <string name="apply">Apply</string>
+    <string name="crop_failed">The page could not be cropped. Try again.</string>
+    <string name="open_page">Adjust page %1$d</string>
 </resources>

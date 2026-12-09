@@ -15,6 +15,12 @@ android {
         targetSdk = 37
         versionCode = 1
         versionName = "0.1"
+
+        // OpenCV ships native code for every processor type; phones only need these two.
+        // (Add "x86_64" here to run on the Android Studio emulator.)
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a")
+        }
     }
 
     buildTypes {
@@ -46,6 +52,8 @@ dependencies {
     implementation(libs.androidx.camera.lifecycle)
     implementation(libs.androidx.camera.view)
     implementation(libs.mlkit.document.scanner)
+    implementation(libs.opencv)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
     testImplementation(libs.junit)

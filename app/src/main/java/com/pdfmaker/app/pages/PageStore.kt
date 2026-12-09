@@ -15,8 +15,13 @@ class PageStore(context: Context) {
     private val authority = "${appContext.packageName}.files"
     private val dir: File get() = File(appContext.filesDir, "pages").apply { mkdirs() }
 
-    /** A new file for the camera to write into. */
-    fun newPhotoFile(): File = File(dir, "photo_${UUID.randomUUID()}.jpg")
+    /** A new file in files/pages, e.g. for the camera or a cropped page. */
+    fun newPhotoFile(prefix: String = "photo"): File = File(dir, "${prefix}_${UUID.randomUUID()}.jpg")
+
+    /** Deletes a photo the app stored itself; other URIs (gallery photos) are left alone. */
+    fun delete(uri: String) {
+        ownedPageFileName(uri, authority)?.let { File(dir, it).delete() }
+    }
 
     /** The content:// URI the rest of the app uses for a stored photo. */
     fun uriFor(file: File): Uri = FileProvider.getUriForFile(appContext, authority, file)
