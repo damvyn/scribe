@@ -4,13 +4,13 @@ plugins {
 }
 
 android {
-    namespace = "com.pdfenko.app"
+    namespace = "com.damvyn.scribe"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
-        applicationId = "com.pdfenko.app"
+        applicationId = "com.damvyn.scribe"
         minSdk = 33
         targetSdk = 37
         // CI passes these from the release tag (v0.2 → versionName 0.2, versionCode = run number).

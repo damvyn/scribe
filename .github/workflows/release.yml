@@ -61,7 +61,7 @@ jobs:
           apk=app/build/outputs/apk/release/app-release.apk
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$apksigner" verify --print-certs "$apk" | head -3
-          out="pdfenko-${{ steps.version.outputs.name }}.apk"
+          out="scribe-${{ steps.version.outputs.name }}.apk"
           mv "$apk" "$out"
           sha256sum "$out" > "$out.sha256"
           echo "file=$out" >> "$GITHUB_OUTPUT"

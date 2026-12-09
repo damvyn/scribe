@@ -1,8 +1,8 @@
-# Pdfenko
+# Scribe
 
-[![Tests](https://github.com/damvyn/pdfenko/actions/workflows/ci.yml/badge.svg)](https://github.com/damvyn/pdfenko/actions/workflows/ci.yml)
-[![Security](https://github.com/damvyn/pdfenko/actions/workflows/security.yml/badge.svg)](https://github.com/damvyn/pdfenko/actions/workflows/security.yml)
-[![Release APK](https://github.com/damvyn/pdfenko/actions/workflows/release.yml/badge.svg)](https://github.com/damvyn/pdfenko/actions/workflows/release.yml)
+[![Tests](https://github.com/damvyn/scribe/actions/workflows/ci.yml/badge.svg)](https://github.com/damvyn/scribe/actions/workflows/ci.yml)
+[![Security](https://github.com/damvyn/scribe/actions/workflows/security.yml/badge.svg)](https://github.com/damvyn/scribe/actions/workflows/security.yml)
+[![Release APK](https://github.com/damvyn/scribe/actions/workflows/release.yml/badge.svg)](https://github.com/damvyn/scribe/actions/workflows/release.yml)
 
 An Android app that turns photos of documents (from the camera or the photo gallery) into a single PDF.
 
@@ -17,7 +17,7 @@ An Android app that turns photos of documents (from the camera or the photo gall
   - Color: Original, or scanner-style Black & White.
   - Quality: Small, Balanced or Best, with a size estimate.
   - White margins on or off.
-- **Saving.** PDFs go to `Downloads/Pdfenko`, or anywhere you choose. You can open or share them afterwards, and Home lists your recent PDFs.
+- **Saving.** PDFs go to `Downloads/Scribe`, or anywhere you choose. You can open or share them afterwards, and Home lists your recent PDFs.
 
 Requires **Android 13 (API 33)** or newer.
 
@@ -78,7 +78,7 @@ git tag v0.2
 git push origin v0.2
 ```
 
-The workflow uses `0.2` as the version name and the run number as the version code. The signed `pdfenko-0.2.apk` and its SHA-256 checksum appear under **Releases**. Builds started with **Run workflow** without a tag only upload the APK as a workflow artifact.
+The workflow uses `0.2` as the version name and the run number as the version code. The signed `scribe-0.2.apk` and its SHA-256 checksum appear under **Releases**. Builds started with **Run workflow** without a tag only upload the APK as a workflow artifact.
 
 ### Signing
 

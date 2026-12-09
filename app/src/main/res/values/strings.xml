@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Pdfenko</string>
+    <string name="app_name">Scribe</string>
     <string name="recent_pdfs">Recent PDFs</string>
     <string name="empty_title">Your PDFs will appear here</string>
     <string name="empty_body">Take photos or pick images from your gallery to make your first PDF.</string>
@@ -30,9 +30,9 @@
     <string name="pages_count_one">1 page</string>
     <string name="pages_count">%1$d pages</string>
     <string name="camera_permission_title">Allow camera access</string>
-    <string name="camera_permission_body">Pdfenko uses the camera to photograph your documents. Photos stay on your phone.</string>
+    <string name="camera_permission_body">Scribe uses the camera to photograph your documents. Photos stay on your phone.</string>
     <string name="allow_camera">Allow camera</string>
-    <string name="camera_permission_blocked">Camera access is turned off for Pdfenko. Turn it on in Settings → Apps → Pdfenko → Permissions.</string>
+    <string name="camera_permission_blocked">Camera access is turned off for Scribe. Turn it on in Settings → Apps → Scribe → Permissions.</string>
     <string name="open_settings">Open settings</string>
     <string name="adjust_title">Adjust edges</string>
     <string name="full_photo">Full photo</string>
@@ -56,7 +56,7 @@
     <string name="about_size">About %1$s</string>
     <string name="margins">White margins</string>
     <string name="save_to">Save to</string>
-    <string name="downloads_folder">Downloads › Pdfenko</string>
+    <string name="downloads_folder">Downloads › Scribe</string>
     <string name="choose_location">Choose location</string>
     <string name="save_pdf">Save PDF</string>
     <string name="creating_pdf">Creating PDF… page %1$d of %2$d</string>
