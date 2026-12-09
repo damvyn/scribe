@@ -136,8 +136,7 @@ fun SaveScreen(
     val currentPage by remember {
         derivedStateOf {
             val info = listState.layoutInfo
-            val middle = (info.viewportStartOffset + info.viewportEndOffset) / 2
-            info.visibleItemsInfo.firstOrNull { middle in it.offset..(it.offset + it.size) }?.index
+            mostVisible(info.visibleItemsInfo.map { Triple(it.index, it.offset, it.size) }, info.viewportStartOffset, info.viewportEndOffset)
                 ?: listState.firstVisibleItemIndex
         }
     }
@@ -149,7 +148,7 @@ fun SaveScreen(
                 pages, options, listState,
                 onOpenPage = onOpenPage,
                 onRotatePage = onRotatePage,
-                pageCounter = if (pages.isNotEmpty()) stringResource(R.string.page_counter, currentPage + 1, pages.size) else null,
+                currentPage = currentPage,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
             SecondaryTabRow(
@@ -239,7 +238,7 @@ private fun DocumentPreview(
     listState: LazyListState,
     onOpenPage: (Long) -> Unit,
     onRotatePage: (Long) -> Unit,
-    pageCounter: String?,
+    currentPage: Int,
     modifier: Modifier,
 ) {
     var zoom by remember { mutableStateOf(Zoom()) }
@@ -251,24 +250,22 @@ private fun DocumentPreview(
         val w = constraints.maxWidth.toFloat()
         val current by rememberUpdatedState(zoom)
 
-        /** Pixels of document above [y] (a point in the view), for keeping it in place while zooming. */
-        fun documentAbove(y: Float): Float {
-            val visible = listState.layoutInfo.visibleItemsInfo
-            val first = visible.firstOrNull() ?: return y
-            val itemSpan = visible.map { it.size }.average().toFloat() + with(density) { PAGE_GAP.toPx() }
-            return first.index * itemSpan - first.offset + y
-        }
+        /**
+         * Applies a new zoom keeping the spot at [y] (moved down by [panY]) in place. Pages have no
+         * gaps, so the whole document scales evenly: it is enough to re-anchor the first page shown.
+         */
         fun zoomTo(next: Zoom, y: Float, panY: Float = 0f) {
-            val delta = scrollToKeepPoint(current.scale, next.scale, documentAbove(y)) - panY
+            val first = listState.layoutInfo.visibleItemsInfo.firstOrNull()
+            val factor = next.scale / current.scale
             zoom = next
-            listState.dispatchRawDelta(delta)
+            if (first != null) {
+                listState.requestScrollToItem(first.index, scrollOffsetAfterZoom(factor, y, first.offset.toFloat(), panY))
+            }
         }
 
         LazyColumn(
             state = listState,
             userScrollEnabled = !pinching,
-            contentPadding = PaddingValues(bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(PAGE_GAP),
             modifier = Modifier
                 .fillMaxSize()
                 .pointerInput(Unit) {
@@ -298,47 +295,51 @@ private fun DocumentPreview(
                     }
                 },
         ) {
+            // Pages follow each other directly, like a document.
             itemsIndexed(pages, key = { _, page -> page.id }) { index, page ->
-                Column {
-                    PageHeader(index, pages.size, onRotate = { onRotatePage(page.id) }, onEdit = { onOpenPage(page.id) })
-                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-                        PageSheet(
-                            page, index, pages.size, options, cache,
-                            Modifier
-                                .requiredWidth(with(density) { (w * zoom.scale).toDp() })
-                                .offset { IntOffset(zoom.x.roundToInt(), 0) },
-                        )
-                    }
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                    PageSheet(
+                        page, index, pages.size, options, cache,
+                        Modifier
+                            .requiredWidth(with(density) { (w * zoom.scale).toDp() })
+                            .offset { IntOffset(zoom.x.roundToInt(), 0) },
+                    )
                 }
             }
         }
-        // No title bar (Android's back gesture or button leaves the screen): the page count
-        // floats on the preview instead.
-        if (pageCounter != null) {
+        // Fixed controls over the preview. They act on the page that takes up most of the view.
+        val page = pages.getOrNull(currentPage)
+        if (page != null) {
             Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.9f),
-                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
+                shape = MaterialTheme.shapes.small,
+                color = OverlayColor,
+                contentColor = Color.White,
+                modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
             ) {
-                Text(pageCounter, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                Text(
+                    stringResource(R.string.page_counter, currentPage + 1, pages.size),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+            }
+            Column(
+                Modifier.align(Alignment.CenterEnd).padding(end = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OverlayButton(R.drawable.ic_rotate, R.string.rotate) { onRotatePage(page.id) }
+                OverlayButton(R.drawable.ic_crop, R.string.edit_edges) { onOpenPage(page.id) }
             }
         }
     }
 }
 
-private val PAGE_GAP = 4.dp
+/** Dark and slightly see-through, so it reads on white paper without hiding it. */
+private val OverlayColor = Color(0xCC1E1E1E)
 
 @Composable
-private fun PageHeader(index: Int, count: Int, onRotate: () -> Unit, onEdit: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(
-            stringResource(R.string.page_of, index + 1, count),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-        IconButton(onClick = onRotate) { Icon(painterResource(R.drawable.ic_rotate), stringResource(R.string.rotate), Modifier.size(20.dp)) }
-        IconButton(onClick = onEdit) { Icon(painterResource(R.drawable.ic_crop), stringResource(R.string.edit_edges), Modifier.size(20.dp)) }
+private fun OverlayButton(icon: Int, label: Int, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = CircleShape, color = OverlayColor, contentColor = Color.White, modifier = Modifier.size(44.dp)) {
+        Box(contentAlignment = Alignment.Center) { Icon(painterResource(icon), stringResource(label), Modifier.size(22.dp)) }
     }
 }
 

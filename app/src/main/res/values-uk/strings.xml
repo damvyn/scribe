@@ -70,7 +70,7 @@
     <string name="share_pdf">Поділитися PDF</string>
     <string name="tab_page">Сторінка</string>
     <string name="tab_save">Файл</string>
-    <string name="page_counter">%1$d / %2$d</string>
+    <string name="page_counter">%1$d з %2$d</string>
     <string name="page_of">Сторінка %1$d з %2$d</string>
     <string name="share_named">Поділитися: %1$s</string>
     <plurals name="new_pdf_title">
