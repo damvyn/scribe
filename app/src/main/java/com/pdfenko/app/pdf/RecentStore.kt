@@ -6,13 +6,13 @@ import android.content.Context
 class RecentStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("recent_pdfs", Context.MODE_PRIVATE)
 
-    fun load(): List<RecentPdf> = RecentPdf.decodeAll(prefs.getString(KEY, null))
+    fun load(): List<RecentPdf> = RecentPdf.decodeAll(prefs.getString(LIST_PREF, null))
 
     fun save(list: List<RecentPdf>) {
-        prefs.edit().putString(KEY, RecentPdf.encodeAll(list)).apply()
+        prefs.edit().putString(LIST_PREF, RecentPdf.encodeAll(list)).apply()
     }
 
     private companion object {
-        const val KEY = "list"
+        const val LIST_PREF = "list"
     }
 }

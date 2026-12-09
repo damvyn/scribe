@@ -1,0 +1,12 @@
+---
+# mobsfscan settings (Security workflow).
+- ignore-paths:
+    - build
+    - app/build
+  ignore-rules:
+    # StrandHogg 2.0 only affects Android 9 and older. The rule reads targetSdk from the
+    # manifest, but ours is in app/build.gradle.kts (targetSdk 37, minSdk 33).
+    - android_task_hijacking2
+  severity-filter:
+    - WARNING
+    - ERROR
