@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-Android app that takes several images (from the camera or the photo gallery) and combines them into a single PDF file.
+**Pdfenko** (renamed from "PDF Maker" on 2026-12-09; package `com.pdfenko.app`) is an Android app that takes several images (from the camera or the photo gallery) and combines them into a single PDF file.
 
 - Kotlin + Jetpack Compose (single-activity). No XML layouts.
 - `minSdk = 33` (Android 13). Don't add compatibility code or permission branches for older API levels.
@@ -34,7 +34,7 @@ Use the Gradle wrapper via `.\gradlew.bat` (or `./gradlew` from Git Bash):
 - Second test phone: Xiaomi Mi 10 (serial `7c5d4731`, Android 13, real Google Play services, 1080×2340). Use it to test Google's scanner path. When two phones are connected, pass `adb -s <serial>`. On Xiaomi, installing over USB needs Developer options → "Install via USB" turned on, plus tapping Install on the phone. Its automated taps (`input tap`) also need "USB debugging (Security settings)", and even with it on, they were still blocked, so ask the user to do the taps on that phone.
 - First test phone: Android 13 (API 33, the minimum), at 720×1600. Its system UI is in Ukrainian, so the photo picker's buttons are not in English.
 - Testing on the phone with adb: debug builds take about 5 s to start, so wait before tapping. Test images are in `/sdcard/Pictures/PDFMakerTest/` and show first in the picker; the other photos are the user's own, so don't select them. `input draganddrop x1 y1 x2 y2 1500` does a long-press drag, while `input swipe` and `input motionevent` don't trigger a long press.
-- The test phone's camera app (LineageOS Aperture) doesn't draw the Cancel/Confirm buttons on its review screen. This is why the app has its own camera. To list the app's saved camera photos, run `adb shell run-as com.pdfmaker.app ls files/pages`.
+- The test phone's camera app (LineageOS Aperture) doesn't draw the Cancel/Confirm buttons on its review screen. This is why the app has its own camera. To list the app's saved camera photos, run `adb shell run-as com.pdfenko.app ls files/pages`.
 
 ## Android 13+ media and camera
 
@@ -45,9 +45,16 @@ Use the Gradle wrapper via `.\gradlew.bat` (or `./gradlew` from Git Bash):
 - `abiFilters` keeps only `arm64-v8a` and `armeabi-v7a`. Add `x86_64` to run on the emulator.
 - App state (the page list and background crop jobs) lives in `ui/AppViewModel.kt` with a `SavedStateHandle`. A `Page` keeps `uri` (shown and used), `source` (the original photo) and `corners` (the crop applied, as normalized `Quad` coordinates), so pages can be re-cropped from the original.
 - App-owned photos are referenced as `FileProvider` `content://` URIs (`PageStore`) and deleted on discard or on a fresh start.
-- PDFs are saved to `Downloads/PDF Maker` through `MediaStore` (`pdf/PdfExporter.kt`), or to a place the user picks with `CreateDocument`. Don't use raw file paths on shared storage. Saved PDFs are remembered in SharedPreferences (`pdf/RecentStore.kt`) for Home's "Recent PDFs".
+- PDFs are saved to `Downloads/Pdfenko` through `MediaStore` (`pdf/PdfExporter.kt`), or to a place the user picks with `CreateDocument`. Don't use raw file paths on shared storage. Saved PDFs are remembered in SharedPreferences (`pdf/RecentStore.kt`) for Home's "Recent PDFs".
 - Black & White (`pdf/BlackWhite.kt`) estimates the paper's brightness on a 500 px copy (dilate + median), then marks a pixel as ink when it is below 70% of the paper (`thresholdAgainstPaper`). Don't use a small-window adaptive threshold: it turns bold text into hollow outlines.
 - Decode images downsampled and rotate them by their EXIF orientation before drawing them onto PDF pages, so large camera photos don't cause out-of-memory errors.
+
+## GitHub and CI
+
+- Repo: `damvyn/pdfenko` (private), branch `main`. Workflows: `.github/workflows/ci.yml` (unit tests + lint), `security.yml` (gitleaks, mobsfscan, lint security rules from `app/lint.xml`, dependency graph for Dependabot), `release.yml` (signed APK on `v*` tags or manual run, published as a GitHub Release).
+- Release signing reads `RELEASE_KEYSTORE_FILE`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` from the environment (`app/build.gradle.kts`); without them, the release APK is unsigned. The keystore lives outside the repo, in the user's `Keys\pdf-maker` folder, and is stored as GitHub secrets. Never commit `*.jks` files.
+- `VERSION_NAME` and `VERSION_CODE` environment variables override the version (CI sets them from the tag).
+- `android:allowBackup="false"`, so scanned documents are not copied into cloud backups.
 
 ## Working conventions
 

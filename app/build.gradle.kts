@@ -4,17 +4,18 @@ plugins {
 }
 
 android {
-    namespace = "com.pdfmaker.app"
+    namespace = "com.pdfenko.app"
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
 
     defaultConfig {
-        applicationId = "com.pdfmaker.app"
+        applicationId = "com.pdfenko.app"
         minSdk = 33
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1"
+        // CI passes these from the release tag (v0.2 → versionName 0.2, versionCode = run number).
+        versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
+        versionName = System.getenv("VERSION_NAME") ?: "0.1"
 
         // OpenCV ships native code for every processor type; phones only need these two.
         // (Add "x86_64" here to run on the Android Studio emulator.)
@@ -23,10 +24,33 @@ android {
         }
     }
 
+    // Release signing comes from environment variables (GitHub Actions secrets, see
+    // .github/workflows/release.yml). Without them, the release APK is built unsigned.
+    val releaseKeystore = System.getenv("RELEASE_KEYSTORE_FILE")
+    signingConfigs {
+        if (releaseKeystore != null) {
+            create("release") {
+                storeFile = file(releaseKeystore)
+                storePassword = System.getenv("RELEASE_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
         }
+    }
+
+    lint {
+        // CI uploads the HTML/SARIF reports; warnings are reported but don't fail the build.
+        abortOnError = true
+        warningsAsErrors = false
+        htmlReport = true
+        sarifReport = true
     }
 
     compileOptions {

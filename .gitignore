@@ -8,3 +8,8 @@ captures/
 .externalNativeBuild/
 .cxx/
 CLAUDE.local.md
+
+# Signing keys never go into the repository
+*.jks
+*.keystore
+keystore.properties

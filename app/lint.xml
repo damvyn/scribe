@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Security problems fail the build (CI "Security" and "Tests" workflows). -->
+<lint>
+    <issue id="AllowBackup" severity="error" />
+    <issue id="ExportedContentProvider" severity="error" />
+    <issue id="ExportedReceiver" severity="error" />
+    <issue id="ExportedService" severity="error" />
+    <issue id="ExportedPreferenceActivity" severity="error" />
+    <issue id="GrantAllUris" severity="error" />
+    <issue id="HardcodedDebugMode" severity="error" />
+    <issue id="SetJavaScriptEnabled" severity="error" />
+    <issue id="AddJavascriptInterface" severity="error" />
+    <issue id="TrustAllX509TrustManager" severity="error" />
+    <issue id="BadHostnameVerifier" severity="error" />
+    <issue id="SSLCertificateSocketFactoryCreateSocket" severity="error" />
+    <issue id="SSLCertificateSocketFactoryGetInsecure" severity="error" />
+    <issue id="WorldReadableFiles" severity="error" />
+    <issue id="WorldWriteableFiles" severity="error" />
+    <issue id="UnsafeIntentLaunch" severity="error" />
+    <issue id="UnsafeImplicitIntentLaunch" severity="error" />
+    <issue id="MutableImplicitPendingIntent" severity="error" />
+    <issue id="PackageManagerGetSignatures" severity="error" />
+    <issue id="SecureRandom" severity="error" />
+    <issue id="GetInstance" severity="error" />
+</lint>

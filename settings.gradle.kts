@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "PDF Maker"
+rootProject.name = "Pdfenko"
 include(":app")
