@@ -1,12 +1,13 @@
 package com.damvyn.scribe.pages
 
+import androidx.core.graphics.createBitmap
+import androidx.core.net.toUri
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.graphics.Paint
-import android.net.Uri
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -53,7 +54,7 @@ class PageProcessor(context: Context, private val store: PageStore) {
         val from = q.corners.flatMap { listOf(it.x * w, it.y * h) }.toFloatArray()
         val to = floatArrayOf(0f, 0f, outW.toFloat(), 0f, outW.toFloat(), outH.toFloat(), 0f, outH.toFloat())
         val matrix = Matrix().apply { setPolyToPoly(from, 0, to, 0, 4) }
-        val out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
+        val out = createBitmap(outW, outH)
         Canvas(out).drawBitmap(photo, matrix, Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
         return out
     }
@@ -64,7 +65,7 @@ class PageProcessor(context: Context, private val store: PageStore) {
      * normalized corners always refer to the upright photo.
      */
     private fun decode(source: String, maxSide: Int): Bitmap? = runCatching {
-        ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, Uri.parse(source))) { decoder, info, _ ->
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, source.toUri())) { decoder, info, _ ->
             decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
             val w = info.size.width
             val h = info.size.height

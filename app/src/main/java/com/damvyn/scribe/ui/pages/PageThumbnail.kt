@@ -1,8 +1,8 @@
 package com.damvyn.scribe.ui.pages
 
+import androidx.core.net.toUri
 import android.content.Context
 import android.graphics.ImageDecoder
-import android.net.Uri
 import android.util.LruCache
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -90,7 +90,7 @@ fun PageThumbnail(uri: String, modifier: Modifier = Modifier) {
  */
 private fun decodeThumbnail(context: Context, uri: String, minSide: Int = 360): ImageBitmap? =
     runCatching {
-        val source = ImageDecoder.createSource(context.contentResolver, Uri.parse(uri))
+        val source = ImageDecoder.createSource(context.contentResolver, uri.toUri())
         ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             val longest = maxOf(info.size.width, info.size.height)
             var sample = 1

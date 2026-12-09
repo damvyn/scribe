@@ -1,5 +1,6 @@
 package com.damvyn.scribe.ui
 
+import androidx.core.net.toUri
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -34,7 +35,7 @@ import com.damvyn.scribe.ui.scan.rememberDocumentScanner
 private enum class Screen { Home, Pages, Camera, Adjust, Save, Done }
 
 private fun pdfExists(context: android.content.Context, uri: String) =
-    com.damvyn.scribe.pdf.PdfExporter(context).exists(Uri.parse(uri))
+    com.damvyn.scribe.pdf.PdfExporter(context).exists(uri.toUri())
 
 /** Top-level screen switching. The app is small enough not to need a navigation library. */
 @Composable
@@ -103,13 +104,13 @@ fun ScribeApp(vm: AppViewModel = viewModel()) {
             onCamera = openCamera,
             onGallery = openGallery,
             onOpenPdf = { pdf ->
-                if (pdfExists(context, pdf.uri)) openPdf(context, Uri.parse(pdf.uri))
+                if (pdfExists(context, pdf.uri)) openPdf(context, pdf.uri.toUri())
                 else {
                     Toast.makeText(context, R.string.pdf_missing, Toast.LENGTH_SHORT).show()
                     vm.forgetRecent(pdf.uri)
                 }
             },
-            onSharePdf = { pdf -> sharePdf(context, Uri.parse(pdf.uri)) },
+            onSharePdf = { pdf -> sharePdf(context, pdf.uri.toUri()) },
         )
         Screen.Camera -> CameraScreen(
             store = vm.store,

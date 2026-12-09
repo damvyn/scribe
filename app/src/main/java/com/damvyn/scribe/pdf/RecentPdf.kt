@@ -8,6 +8,9 @@ data class RecentPdf(
     val sizeBytes: Long,
     val savedAt: Long,
 ) {
+    /** Saved less than a minute ago ("Just now" instead of "0 minutes ago"). */
+    fun savedJustNow(now: Long): Boolean = now - savedAt in 0 until 60_000
+
     fun encode(): String = listOf(uri, name.replace('\t', ' ').replace('\n', ' '), pages, sizeBytes, savedAt).joinToString("\t")
 
     companion object {

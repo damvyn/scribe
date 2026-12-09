@@ -51,6 +51,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -192,8 +193,7 @@ private fun TopBar(count: Int, onBack: () -> Unit) {
             Icon(painterResource(R.drawable.ic_arrow_back), stringResource(R.string.back))
         }
         Text(
-            if (count == 1) stringResource(R.string.new_pdf_title_one)
-            else stringResource(R.string.new_pdf_title, count),
+            pluralStringResource(R.plurals.new_pdf_title, count, count),
             style = MaterialTheme.typography.titleLarge,
         )
     }

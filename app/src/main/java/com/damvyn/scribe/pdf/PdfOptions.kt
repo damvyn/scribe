@@ -75,10 +75,11 @@ fun estimateBytes(pageCount: Int, options: PdfOptions): Long {
             Quality.Balanced -> 260_000L
             Quality.Best -> 650_000L
         }
+        // Measured: real documents 25–45 KB per page at Balanced, plain pages far less.
         ColorMode.BlackWhite -> when (options.quality) {
-            Quality.Small -> 35_000L
-            Quality.Balanced -> 60_000L
-            Quality.Best -> 110_000L
+            Quality.Small -> 20_000L
+            Quality.Balanced -> 35_000L
+            Quality.Best -> 70_000L
         }
     }
     return pageCount * perPage

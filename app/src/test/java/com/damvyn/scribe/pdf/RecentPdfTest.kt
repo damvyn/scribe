@@ -38,4 +38,12 @@ class RecentPdfTest {
         assertEquals("renamed.pdf", list.first().name)
         assertEquals(1, list.count { it.uri == pdf(35).uri })
     }
+
+    @Test
+    fun justNowIsTheFirstMinute() {
+        val pdf = pdf(1)
+        assertEquals(true, pdf.savedJustNow(pdf.savedAt + 59_000))
+        assertEquals(false, pdf.savedJustNow(pdf.savedAt + 60_000))
+        assertEquals(false, pdf.savedJustNow(pdf.savedAt - 1_000)) // clock moved back: not "just now"
+    }
 }

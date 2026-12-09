@@ -1,7 +1,7 @@
 package com.damvyn.scribe.ui.adjust
 
+import androidx.core.net.toUri
 import android.graphics.ImageDecoder
-import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -86,7 +86,7 @@ fun AdjustScreen(
     val image by produceState<ImageBitmap?>(null, page.source) {
         value = withContext(Dispatchers.IO) {
             runCatching {
-                ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, Uri.parse(page.source))) { d, info, _ ->
+                ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver, page.source.toUri())) { d, info, _ ->
                     val longest = maxOf(info.size.width, info.size.height)
                     if (longest > 1600) {
                         val f = 1600f / longest

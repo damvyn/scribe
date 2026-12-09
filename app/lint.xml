@@ -22,4 +22,6 @@
     <issue id="PackageManagerGetSignatures" severity="error" />
     <issue id="SecureRandom" severity="error" />
     <issue id="GetInstance" severity="error" />
+    <!-- Not a security rule: abiFilters leave out x86_64 on purpose (OpenCV size; phones only). -->
+    <issue id="ChromeOsAbiSupport" severity="ignore" />
 </lint>

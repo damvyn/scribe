@@ -29,3 +29,15 @@ fun ownedPageFileName(uri: String, authority: String): String? {
     val name = uri.removePrefix(prefix)
     return name.takeIf { it.isNotEmpty() && '/' !in it && name != ".." && name != "." }
 }
+
+/**
+ * Whether Android has stopped showing the camera permission prompt, so only Settings can turn
+ * it on. Android doesn't say so directly:
+ * - After the user taps "Don't allow" once, [showRationale] becomes true; once it is false again
+ *   after that, the prompt is blocked ([sawRationale]).
+ * - Dismissing the prompt (Back, tapping outside) is a denial with no rationale, but the prompt
+ *   can still be shown, so one such denial isn't enough; two in a row mean it is blocked
+ *   (also covers "blocked in an earlier session", where the prompt returns at once).
+ */
+fun cameraPermissionBlocked(showRationale: Boolean, sawRationale: Boolean, silentDenials: Int): Boolean =
+    !showRationale && (sawRationale || silentDenials >= 2)

@@ -1,5 +1,6 @@
 package com.damvyn.scribe.ui.camera
 
+import android.annotation.SuppressLint
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -50,6 +51,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -63,6 +65,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -72,6 +75,7 @@ import androidx.core.view.doOnLayout
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.damvyn.scribe.R
+import com.damvyn.scribe.pages.cameraPermissionBlocked
 import com.damvyn.scribe.pages.PageStore
 import com.damvyn.scribe.pages.rotationForOrientation
 import com.damvyn.scribe.ui.findActivity
@@ -94,9 +98,16 @@ fun CameraScreen(
     val context = LocalContext.current
     var granted by remember { mutableStateOf(hasCameraPermission(context)) }
     var asked by rememberSaveable { mutableStateOf(false) }
-    val request = rememberLauncherForActivityResult(RequestPermission()) {
-        granted = it
+    var sawRationale by rememberSaveable { mutableStateOf(false) }
+    var silentDenials by rememberSaveable { mutableIntStateOf(0) }
+    fun showRationale() = context.findActivity()
+        ?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == true
+    val request = rememberLauncherForActivityResult(RequestPermission()) { allowed ->
+        granted = allowed
         asked = true
+        if (!allowed) {
+            if (showRationale()) sawRationale = true else silentDenials++
+        }
     }
     LaunchedEffect(Unit) {
         if (!granted && !asked) request.launch(Manifest.permission.CAMERA)
@@ -107,6 +118,8 @@ fun CameraScreen(
         onPauseOrDispose { }
     }
     // The viewfinder is laid out for portrait; sideways shots are handled via targetRotation.
+    // Locked only while this screen is open (lint's SourceLockedOrientationActivity is about whole activities).
+    @SuppressLint("SourceLockedOrientationActivity")
     DisposableEffect(Unit) {
         val activity = context.findActivity()
         val previous = activity?.requestedOrientation
@@ -118,9 +131,7 @@ fun CameraScreen(
         if (granted) {
             Viewfinder(store, pageCount, lastPhoto, onPhoto, onDone)
         } else {
-            // Android stops showing the prompt after the user denies it twice.
-            val blocked = asked && context.findActivity()
-                ?.shouldShowRequestPermissionRationale(Manifest.permission.CAMERA) == false
+            val blocked = asked && cameraPermissionBlocked(showRationale(), sawRationale, silentDenials)
             PermissionPrompt(
                 blocked = blocked,
                 onAllow = { request.launch(Manifest.permission.CAMERA) },
@@ -250,8 +261,7 @@ private fun Viewfinder(
                     modifier = Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(12.dp),
                 ) {
                     Text(
-                        if (pageCount == 1) stringResource(R.string.pages_count_one)
-                        else stringResource(R.string.pages_count, pageCount),
+                        pluralStringResource(R.plurals.pages_count, pageCount, pageCount),
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                     )

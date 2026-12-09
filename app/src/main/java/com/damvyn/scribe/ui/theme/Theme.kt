@@ -14,6 +14,13 @@ private val ScribeColors = darkColorScheme(
     onPrimaryContainer = OnAccentSoft,
     secondary = Accent,
     onSecondary = OnAccent,
+    // Tonal buttons (e.g. Open on the Done screen): dark surface with light text.
+    secondaryContainer = Surface2,
+    onSecondaryContainer = TextPrimary,
+    tertiary = Accent,
+    onTertiary = OnAccent,
+    tertiaryContainer = AccentSoft,
+    onTertiaryContainer = OnAccentSoft,
     background = Background,
     onBackground = TextPrimary,
     surface = Background,

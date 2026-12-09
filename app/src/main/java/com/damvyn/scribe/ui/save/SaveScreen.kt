@@ -2,7 +2,16 @@ package com.damvyn.scribe.ui.save
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
-import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import com.damvyn.scribe.pdf.placeImage
+import kotlin.math.roundToInt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -51,7 +60,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -126,7 +134,7 @@ fun SaveScreen(
                 Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp),
             ) {
-                Preview(firstPage, color)
+                Preview(firstPage, options)
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
@@ -152,7 +160,8 @@ fun SaveScreen(
                         Choice(quality == Quality.Best, R.string.quality_best) { quality = Quality.Best }
                     }
                     Text(
-                        stringResource(R.string.about_size, formatSize(estimateBytes(pageCount, options))),
+                        pluralStringResource(R.plurals.pages_count, pageCount, pageCount) + " · " +
+                            stringResource(R.string.about_size, formatSize(estimateBytes(pageCount, options))),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -182,17 +191,21 @@ fun SaveScreen(
     }
 }
 
-/** First page as it will look (shows the Black & White result before saving). */
+/**
+ * Page 1 as it will print: a white sheet in the chosen page size, with the image placed by the
+ * same [placeImage] math the PDF uses (margins, landscape turn, Fit to image), in the chosen color.
+ */
 @Composable
-private fun Preview(firstPage: String?, color: ColorMode) {
+private fun Preview(firstPage: String?, options: PdfOptions) {
     val context = LocalContext.current
     val exporter = remember { PdfExporter(context) }
+    val color = options.color
     val image by produceState<ImageBitmap?>(null, firstPage, color) {
         value = null
         value = firstPage?.let { exporter.preview(it, color)?.asImageBitmap() }
     }
     Box(
-        Modifier.fillMaxWidth().height(200.dp).clip(MaterialTheme.shapes.medium)
+        Modifier.fillMaxWidth().height(220.dp).clip(MaterialTheme.shapes.medium)
             .background(MaterialTheme.colorScheme.surfaceContainer),
         contentAlignment = Alignment.Center,
     ) {
@@ -200,12 +213,23 @@ private fun Preview(firstPage: String?, color: ColorMode) {
         if (img == null) {
             CircularProgressIndicator(Modifier.size(28.dp))
         } else {
-            Image(
-                img,
-                contentDescription = stringResource(R.string.preview),
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.fillMaxSize().padding(12.dp),
-            )
+            val place = placeImage(options.pageSize, img.width, img.height, options.margins)
+            val description = stringResource(R.string.preview)
+            Canvas(
+                Modifier
+                    .padding(14.dp)
+                    .aspectRatio(place.pageW / place.pageH, matchHeightConstraintsFirst = place.pageH >= place.pageW)
+                    .semantics { contentDescription = description },
+            ) {
+                val scale = size.width / place.pageW
+                drawRect(Color.White)
+                drawImage(
+                    img,
+                    dstOffset = IntOffset((place.x * scale).roundToInt(), ((place.pageH - place.y - place.h) * scale).roundToInt()),
+                    dstSize = IntSize((place.w * scale).roundToInt().coerceAtLeast(1), (place.h * scale).roundToInt().coerceAtLeast(1)),
+                    filterQuality = FilterQuality.Medium,
+                )
+            }
         }
     }
 }

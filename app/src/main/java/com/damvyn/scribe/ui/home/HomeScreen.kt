@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -59,14 +60,14 @@ fun HomeScreen(
                 style = MaterialTheme.typography.headlineMedium,
                 modifier = Modifier.padding(top = 16.dp, bottom = 20.dp),
             )
-            Text(
-                stringResource(R.string.recent_pdfs),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             if (recents.isEmpty()) {
                 EmptyState(Modifier.weight(1f))
             } else {
+                Text(
+                    stringResource(R.string.recent_pdfs),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 LazyColumn(
                     Modifier.weight(1f).padding(top = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -87,16 +88,12 @@ private fun EmptyState(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Surface(
-            shape = MaterialTheme.shapes.large,
-            color = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            modifier = Modifier.size(72.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_document), null, Modifier.size(36.dp))
-            }
-        }
+        Icon(
+            painterResource(R.drawable.ic_scan_mark),
+            contentDescription = null,
+            tint = androidx.compose.ui.graphics.Color.Unspecified, // keep the mark's own colors
+            modifier = Modifier.size(88.dp),
+        )
         Spacer(Modifier.height(20.dp))
         Text(
             stringResource(R.string.empty_title),
@@ -115,10 +112,13 @@ private fun EmptyState(modifier: Modifier = Modifier) {
 
 @Composable
 private fun RecentRow(pdf: RecentPdf, onOpen: () -> Unit, onShare: () -> Unit) {
+    val now = System.currentTimeMillis()
+    val justNow = stringResource(R.string.just_now)
     val date = remember(pdf.savedAt) {
-        DateUtils.getRelativeTimeSpanString(pdf.savedAt, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+        if (pdf.savedJustNow(now)) justNow
+        else DateUtils.getRelativeTimeSpanString(pdf.savedAt, now, DateUtils.MINUTE_IN_MILLIS).toString()
     }
-    val pages = if (pdf.pages == 1) stringResource(R.string.pages_count_one) else stringResource(R.string.pages_count, pdf.pages)
+    val pages = pluralStringResource(R.plurals.pages_count, pdf.pages, pdf.pages)
     Surface(
         onClick = onOpen,
         shape = MaterialTheme.shapes.medium,

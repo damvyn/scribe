@@ -1,5 +1,7 @@
 package com.damvyn.scribe.pdf
 
+import androidx.core.graphics.scale
+import androidx.core.net.toUri
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -92,7 +94,7 @@ class PdfExporter(context: Context) {
     /** Decodes upright (EXIF applied), scaled so the longest side is at most [maxSide]. */
     private fun decode(uri: String, maxSide: Int): Bitmap? {
         val decoded = runCatching {
-            ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, Uri.parse(uri))) { d, info, _ ->
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(resolver, uri.toUri())) { d, info, _ ->
                 d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
                 // Power-of-two step first (cheap, same for both sides whatever the rotation).
                 val longest = maxOf(info.size.width, info.size.height)
@@ -104,11 +106,9 @@ class PdfExporter(context: Context) {
         val longest = maxOf(decoded.width, decoded.height)
         if (longest <= maxSide && decoded.config == Bitmap.Config.ARGB_8888) return decoded
         val f = minOf(1f, maxSide.toFloat() / longest)
-        val scaled = Bitmap.createScaledBitmap(
-            decoded,
+        val scaled = decoded.scale(
             (decoded.width * f).roundToInt().coerceAtLeast(1),
             (decoded.height * f).roundToInt().coerceAtLeast(1),
-            true,
         ).copy(Bitmap.Config.ARGB_8888, false)
         decoded.recycle()
         return scaled

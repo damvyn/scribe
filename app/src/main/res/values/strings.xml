@@ -5,10 +5,7 @@
     <string name="empty_body">Take photos or pick images from your gallery to make your first PDF.</string>
     <string name="take_photo">Take photo</string>
     <string name="open_gallery">Choose from gallery</string>
-    <string name="new_pdf_title">New PDF · %1$d pages</string>
-    <string name="new_pdf_title_one">New PDF · 1 page</string>
     <string name="reorder_hint">Tap a page to adjust its edges. Long-press and drag to move it.</string>
-    <string name="add_page">Add page</string>
     <string name="remove_page">Remove page %1$d</string>
     <string name="page_removed">Page removed</string>
     <string name="undo">Undo</string>
@@ -27,8 +24,6 @@
     <string name="close_camera">Close camera</string>
     <string name="shutter">Take photo</string>
     <string name="done">Done</string>
-    <string name="pages_count_one">1 page</string>
-    <string name="pages_count">%1$d pages</string>
     <string name="camera_permission_title">Allow camera access</string>
     <string name="camera_permission_body">Scribe uses the camera to photograph your documents. Photos stay on your phone.</string>
     <string name="allow_camera">Allow camera</string>
@@ -70,4 +65,13 @@
     <string name="share_pdf">Share PDF</string>
     <string name="preview">Preview of page 1</string>
     <string name="share_named">Share %1$s</string>
+    <plurals name="new_pdf_title">
+        <item quantity="one">New PDF · %1$d page</item>
+        <item quantity="other">New PDF · %1$d pages</item>
+    </plurals>
+    <plurals name="pages_count">
+        <item quantity="one">%1$d page</item>
+        <item quantity="other">%1$d pages</item>
+    </plurals>
+    <string name="just_now">Just now</string>
 </resources>

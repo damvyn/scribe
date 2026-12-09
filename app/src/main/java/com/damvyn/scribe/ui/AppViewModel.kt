@@ -1,5 +1,6 @@
 package com.damvyn.scribe.ui
 
+import androidx.core.net.toUri
 import android.app.Application
 import android.net.Uri
 import androidx.compose.runtime.getValue
@@ -20,6 +21,8 @@ import com.damvyn.scribe.pdf.RecentStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
 /**
@@ -56,7 +59,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         if (pages.isEmpty()) store.clearAll()
         // Forget PDFs the user has deleted since.
         viewModelScope.launch {
-            val existing = withContext(Dispatchers.IO) { recents.filter { exporter.exists(Uri.parse(it.uri)) } }
+            val existing = withContext(Dispatchers.IO) { recents.filter { exporter.exists(it.uri.toUri()) } }
             if (existing.size != recents.size) storeRecents(existing)
         }
     }
@@ -70,17 +73,30 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         message = null
     }
 
-    fun addGalleryImages(uris: List<String>) = updatePages(pages.add(uris))
+    /** Photos from the gallery: add them now, crop each to its page in the background. */
+    fun addGalleryImages(uris: List<String>) = addAndAutoCrop(uris)
 
     /** A photo from the built-in camera: add it now, crop it to the page in the background. */
-    fun addCameraPhoto(uri: String) {
-        val next = pages.add(listOf(uri))
+    fun addCameraPhoto(uri: String) = addAndAutoCrop(listOf(uri))
+
+    /**
+     * Adds the photos, then looks for a page in each one (OpenCV) and crops to it. A photo with no
+     * clear page (a screenshot, an already-cropped scan) stays as it is; the user can always
+     * adjust or undo the crop in Adjust edges.
+     */
+    private val cropSlots = Semaphore(2)
+
+    private fun addAndAutoCrop(uris: List<String>) {
+        val before = pages.pages.map { it.id }.toSet()
+        val next = pages.add(uris)
         if (next === pages) return
         updatePages(next)
-        val id = next.pages.last().id
-        runOn(id) {
-            processor.autoCrop(uri)?.let { cropped ->
-                updatePages(pages.update(id) { it.copy(uri = cropped.uri, corners = cropped.corners) })
+        next.pages.filter { it.id !in before }.forEach { page ->
+            runOn(page.id) {
+                // At most two at a time: each decodes a full-size photo.
+                cropSlots.withPermit { processor.autoCrop(page.uri) }?.let { cropped ->
+                    updatePages(pages.update(page.id) { it.copy(uri = cropped.uri, corners = cropped.corners) })
+                }
             }
         }
     }
