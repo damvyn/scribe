@@ -180,7 +180,9 @@ fun SaveScreen(
                             Choice(options.color == ColorMode.Grayscale, R.string.color_gray) { set { copy(color = ColorMode.Grayscale) } }
                             Choice(options.color == ColorMode.BlackWhite, R.string.color_bw) { set { copy(color = ColorMode.BlackWhite) } }
                         }
-                        if (options.color != ColorMode.Original) {
+                        if (options.color == ColorMode.Original) {
+                            EnhanceRow(options.enhance) { set { copy(enhance = !enhance) } }
+                        } else {
                             DarknessSlider(options.darkness) { set { copy(darkness = it) } }
                         }
                     }
@@ -367,7 +369,7 @@ private class PreviewCache {
     private val map = object : LinkedHashMap<String, ImageBitmap>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?) = size > 4
     }
-    fun key(page: Page, o: PdfOptions) = "${page.uri}|${page.rotation}|${o.color}|${o.darkness}|${o.dpi}|${o.pageSize}"
+    fun key(page: Page, o: PdfOptions) = "${page.uri}|${page.rotation}|${o.color}|${o.enhanced}|${o.darkness}|${o.dpi}|${o.pageSize}"
     operator fun get(key: String): ImageBitmap? = map[key]
     operator fun set(key: String, image: ImageBitmap) { map[key] = image }
 }
@@ -431,6 +433,23 @@ internal fun DarknessSlider(darkness: Float, onChange: (Float) -> Unit) {
             modifier = Modifier.weight(1f).padding(horizontal = 12.dp).semantics { contentDescription = label },
         )
         Text(stringResource(R.string.darker), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+/**
+ * Original colour only: the Enhance toggle (white paper, sharper text) with a short hint. It takes
+ * the row the darkness slider uses for Grayscale and B&W, so the Color tab stays two rows.
+ */
+@Composable
+internal fun EnhanceRow(enhance: Boolean, onToggle: () -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Choice(enhance, R.string.enhance, onToggle)
+        Text(
+            stringResource(R.string.enhance_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 12.dp),
+        )
     }
 }
 

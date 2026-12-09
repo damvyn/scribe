@@ -63,7 +63,7 @@ class PdfOptionsTest {
 
     @Test
     fun blackWhiteUsesHigherDpiButSmallerEstimate() {
-        val color = PdfOptions(color = ColorMode.Original, quality = Quality.Balanced)
+        val color = PdfOptions(color = ColorMode.Original, quality = Quality.Balanced, enhance = false)
         val bw = color.copy(color = ColorMode.BlackWhite)
         assertTrue(bw.dpi > color.dpi)
         assertTrue(estimateBytes(5, bw) < estimateBytes(5, color))
@@ -71,5 +71,20 @@ class PdfOptionsTest {
         assertEquals(bw.dpi, gray.dpi)
         assertTrue(estimateBytes(5, bw) < estimateBytes(5, gray))
         assertEquals(0L, estimateBytes(0, color))
+    }
+
+    @Test
+    fun enhancedColourGetsTextResolution() {
+        val plain = PdfOptions(color = ColorMode.Original, quality = Quality.Balanced, enhance = false)
+        val enhanced = plain.copy(enhance = true)
+        assertTrue(enhanced.enhanced)
+        assertEquals(Quality.Balanced.scanDpi, enhanced.dpi)
+        assertEquals(Quality.Balanced.colorDpi, plain.dpi)
+        assertTrue(estimateBytes(5, enhanced) > estimateBytes(5, enhanced.copy(color = ColorMode.BlackWhite)))
+        assertTrue(estimateBytes(5, enhanced) < estimateBytes(5, plain)) // white paper compresses well
+        // Enhance belongs to Original: it changes nothing for Grayscale or B&W.
+        val gray = enhanced.copy(color = ColorMode.Grayscale)
+        assertTrue(!gray.enhanced)
+        assertEquals(estimateBytes(5, gray.copy(enhance = false)), estimateBytes(5, gray))
     }
 }

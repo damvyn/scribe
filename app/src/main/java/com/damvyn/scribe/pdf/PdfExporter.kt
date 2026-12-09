@@ -63,6 +63,10 @@ class PdfExporter(context: Context) {
             try {
                 val place = placeImage(options.pageSize, bitmap.width, bitmap.height, options.margins)
                 val image = when (options.color) {
+                    ColorMode.Original if options.enhance -> {
+                        val enhanced = Enhance.enhance(bitmap) ?: error("Filter unavailable")
+                        try { jpeg(enhanced, options) } finally { enhanced.recycle() }
+                    }
                     ColorMode.Original -> jpeg(bitmap, options)
                     ColorMode.Grayscale -> {
                         val gray = BlackWhite.grayscale(bitmap, options.darkness) ?: error("Filter unavailable")
@@ -98,6 +102,11 @@ class PdfExporter(context: Context) {
         val w = bitmap.width
         val h = bitmap.height
         val filtered = when (options.color) {
+            ColorMode.Original if options.enhance -> {
+                val enhanced = Enhance.enhance(bitmap)
+                bitmap.recycle()
+                return@withContext enhanced
+            }
             ColorMode.Original -> return@withContext bitmap
             ColorMode.Grayscale -> BlackWhite.grayscale(bitmap, options.darkness)
             ColorMode.BlackWhite -> BlackWhite.blackWhite(bitmap, options.darkness)

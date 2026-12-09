@@ -28,6 +28,7 @@ import com.damvyn.scribe.settings.ThemeChoice
 import com.damvyn.scribe.ui.save.Choice
 import com.damvyn.scribe.ui.save.Chips
 import com.damvyn.scribe.ui.save.DarknessSlider
+import com.damvyn.scribe.ui.save.EnhanceRow
 
 /**
  * Settings: which camera to use, light/dark look, and the defaults every new PDF starts with.
@@ -75,7 +76,9 @@ fun SettingsScreen(settings: AppSettings, onChange: (AppSettings) -> Unit) {
                 Choice(pdf.color == ColorMode.Grayscale, R.string.color_gray) { setPdf { copy(color = ColorMode.Grayscale) } }
                 Choice(pdf.color == ColorMode.BlackWhite, R.string.color_bw) { setPdf { copy(color = ColorMode.BlackWhite) } }
             }
-            if (pdf.color != ColorMode.Original) {
+            if (pdf.color == ColorMode.Original) {
+                EnhanceRow(pdf.enhance) { setPdf { copy(enhance = !enhance) } }
+            } else {
                 DarknessSlider(pdf.darkness) { d -> setPdf { copy(darkness = d) } }
             }
             Label(R.string.quality)

@@ -62,6 +62,15 @@ class AppSettingsTest {
     }
 
     @Test
+    fun enhanceIsOnByDefaultAndCanBeTurnedOff() {
+        assertEquals(true, AppSettings().defaults.enhance)
+        assertEquals(true, AppSettings.fromMap(emptyMap()).defaults.enhance) // settings saved before Enhance existed
+        val off = AppSettings(defaults = PdfOptions(enhance = false))
+        assertEquals(mapOf("enhance" to "false"), off.changedMap())
+        assertEquals(off, AppSettings.fromMap(off.changedMap()))
+    }
+
+    @Test
     fun pdfOptionsRoundTripOnTheirOwn() {
         val o = PdfOptions(PageSize.Letter, ColorMode.Grayscale, Quality.Small, margins = false, darkness = -0.25f)
         assertEquals(o, pdfOptionsFromMap(o.toMap()))

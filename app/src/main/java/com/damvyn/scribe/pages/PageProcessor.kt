@@ -40,7 +40,8 @@ class PageProcessor(context: Context, private val store: PageStore) {
     /** Cuts [corners] out of [source], straightens it, and saves it as a new JPEG. */
     suspend fun crop(source: String, corners: Quad): String? = withContext(Dispatchers.Default) {
         runCatching {
-            val photo = decode(source, maxSide = 3000) ?: return@withContext null
+            // Full resolution of a 12 MP photo: small print needs every pixel.
+            val photo = decode(source, maxSide = 4000) ?: return@withContext null
             val page = warp(photo, corners)
             photo.recycle()
             val file = store.newPhotoFile(prefix = "crop")

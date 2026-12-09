@@ -44,6 +44,8 @@
     <string name="color_original">Оригінал</string>
     <string name="color_gray">Відтінки сірого</string>
     <string name="color_bw">Ч/Б</string>
+    <string name="enhance">Покращити</string>
+    <string name="enhance_hint">Білий папір, чіткіший текст</string>
     <string name="lighter">Світліше</string>
     <string name="darker">Темніше</string>
     <string name="darkness">Темність тексту</string>

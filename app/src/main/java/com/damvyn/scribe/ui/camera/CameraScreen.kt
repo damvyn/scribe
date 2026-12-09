@@ -173,8 +173,10 @@ private fun Viewfinder(
     }
     val imageCapture = remember {
         ImageCapture.Builder()
-            .setCaptureMode(ImageCapture.CAPTURE_MODE_MINIMIZE_LATENCY)
-            .setJpegQuality(90)
+            // The phone's full photo processing (noise reduction, sharpening): a little slower per
+            // shot, but small print stays readable.
+            .setCaptureMode(ImageCapture.CAPTURE_MODE_MAXIMIZE_QUALITY)
+            .setJpegQuality(95)
             .build()
     }
     var cameraControl by remember { mutableStateOf<CameraControl?>(null) }

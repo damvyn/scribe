@@ -42,6 +42,8 @@
     <string name="color_original">Original</string>
     <string name="color_gray">Grayscale</string>
     <string name="color_bw">B&amp;W</string>
+    <string name="enhance">Enhance</string>
+    <string name="enhance_hint">White paper, sharper text</string>
     <string name="lighter">Lighter</string>
     <string name="darker">Darker</string>
     <string name="darkness">Text darkness</string>

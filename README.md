@@ -17,6 +17,7 @@ An Android app that turns photos of documents (from the camera or the photo gall
   - A full preview of every page as it will look in the PDF, with pinch and double-tap zoom. Tap a page to rotate it or edit its edges.
   - Page size: A4, Letter or Fit to image, with or without white margins.
   - Color: Original, Grayscale or scanner-style Black & White, with a lighter ↔ darker slider.
+  - Enhance (on by default): white paper, no shadows and sharper text, with colours kept.
   - Quality: Small, Balanced or Best, with a size estimate.
   - File name and save location.
 - **Saving.** PDFs go to `Downloads/Scribe`, or anywhere you choose. You can open or share them afterwards, or go back, fix a page and save again. Home lists your recent PDFs; long-press one to rename, delete, or remove it from the list.

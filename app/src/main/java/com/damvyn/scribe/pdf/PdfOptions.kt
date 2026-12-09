@@ -30,8 +30,13 @@ data class PdfOptions(
     val margins: Boolean = true,
     /** Grayscale and Black & White: -1 (lighter) to 1 (darker). */
     val darkness: Float = 0f,
+    /** Original only: white paper, no shadows, sharper text ([colorAgainstPaper]). */
+    val enhance: Boolean = true,
 ) {
-    val dpi: Int get() = if (color == ColorMode.Original) quality.colorDpi else quality.scanDpi
+    /** Enhanced colour pages are documents too, so they get the text resolution. */
+    val enhanced: Boolean get() = color == ColorMode.Original && enhance
+
+    val dpi: Int get() = if (color == ColorMode.Original && !enhance) quality.colorDpi else quality.scanDpi
 }
 
 /** Where an image goes on its page, in points, with the origin at the bottom-left (PDF style). */
@@ -71,7 +76,20 @@ fun maxImageSide(size: PageSize, dpi: Int): Int {
 
 /** Rough file size, shown as "About 1.2 MB" before saving. */
 fun estimateBytes(pageCount: Int, options: PdfOptions): Long {
-    val perPage = when (options.color) {
+    val perPage = when {
+        // More pixels than plain Original, but white paper compresses well (measured ~135 KB per text page at Balanced).
+        options.enhanced -> when (options.quality) {
+            Quality.Small -> 90_000L
+            Quality.Balanced -> 200_000L
+            Quality.Best -> 480_000L
+        }
+        else -> perPageWithoutEnhance(options)
+    }
+    return pageCount * perPage
+}
+
+private fun perPageWithoutEnhance(options: PdfOptions): Long =
+    when (options.color) {
         ColorMode.Original -> when (options.quality) {
             Quality.Small -> 120_000L
             Quality.Balanced -> 260_000L
@@ -89,5 +107,3 @@ fun estimateBytes(pageCount: Int, options: PdfOptions): Long {
             Quality.Best -> 70_000L
         }
     }
-    return pageCount * perPage
-}

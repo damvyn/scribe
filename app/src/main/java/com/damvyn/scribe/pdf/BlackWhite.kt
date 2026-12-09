@@ -16,11 +16,11 @@ import kotlin.math.roundToInt
  * [darkness] goes from -1 (lighter) to 1 (darker); 0 is the default.
  */
 object BlackWhite {
-    private val loaded: Boolean by lazy { runCatching { OpenCVLoader.initLocal() }.getOrDefault(false) }
+    internal val loaded: Boolean by lazy { runCatching { OpenCVLoader.initLocal() }.getOrDefault(false) }
 
     /** Paper is estimated on a copy this size: fast, and wide enough to "see past" bold text. */
-    private const val PAPER_SIDE = 500.0
-    private const val PAPER_KERNEL = 15
+    internal const val PAPER_SIDE = 500.0
+    internal const val PAPER_KERNEL = 15
 
     fun blackWhite(bitmap: Bitmap, darkness: Float = 0f): ByteArray? =
         grayAndPaper(bitmap)?.let { (g, p) -> thresholdAgainstPaper(g, p, inkRatio(darkness, autoInkRatio(g, p))) }

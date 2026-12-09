@@ -54,6 +54,7 @@ private const val MARGINS = "margins"
 private const val COLOR = "color"
 private const val DARKNESS = "darkness"
 private const val QUALITY = "quality"
+private const val ENHANCE = "enhance"
 
 /** PDF options as text: used for the Settings defaults and to keep a PDF in progress. */
 fun PdfOptions.toMap(): Map<String, String> = mapOf(
@@ -62,6 +63,7 @@ fun PdfOptions.toMap(): Map<String, String> = mapOf(
     COLOR to color.name,
     DARKNESS to darkness.toString(),
     QUALITY to quality.name,
+    ENHANCE to enhance.toString(),
 )
 
 /** Reads [toMap] back; anything missing, unknown or out of range keeps its default. */
@@ -72,6 +74,7 @@ fun pdfOptionsFromMap(map: Map<String, String?>): PdfOptions {
         color = enumOr(map[COLOR], base.color),
         quality = enumOr(map[QUALITY], base.quality),
         margins = map[MARGINS]?.toBooleanStrictOrNull() ?: base.margins,
+        enhance = map[ENHANCE]?.toBooleanStrictOrNull() ?: base.enhance,
         // "NaN" parses as a float but would break the slider and the B&W threshold.
         darkness = map[DARKNESS]?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(-1f, 1f) ?: base.darkness,
     )
