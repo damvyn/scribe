@@ -251,8 +251,8 @@ private fun DocumentPreview(
         val current by rememberUpdatedState(zoom)
 
         /**
-         * Applies a new zoom keeping the spot at [y] (moved down by [panY]) in place. Pages have no
-         * gaps, so the whole document scales evenly: it is enough to re-anchor the first page shown.
+         * Applies a new zoom keeping the spot at [y] (moved down by [panY]) in place. Pages and the
+         * gaps between them scale together, so the whole document scales evenly: it is enough to re-anchor the first page shown.
          */
         fun zoomTo(next: Zoom, y: Float, panY: Float = 0f) {
             val first = listState.layoutInfo.visibleItemsInfo.firstOrNull()
@@ -295,9 +295,11 @@ private fun DocumentPreview(
                     }
                 },
         ) {
-            // Pages follow each other directly, like a document.
+            // Pages one under the other with a small gap, like a document. The gap is part of the
+            // page item and grows with the zoom, so everything scales evenly (see zoomTo).
             itemsIndexed(pages, key = { _, page -> page.id }) { index, page ->
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                val gap = if (index < pages.lastIndex) PAGE_GAP * zoom.scale else 0.dp
+                Box(Modifier.fillMaxWidth().padding(bottom = gap), contentAlignment = Alignment.TopCenter) {
                     PageSheet(
                         page, index, pages.size, options, cache,
                         Modifier
@@ -332,6 +334,8 @@ private fun DocumentPreview(
         }
     }
 }
+
+private val PAGE_GAP = 6.dp
 
 /** Dark and slightly see-through, so it reads on white paper without hiding it. */
 private val OverlayColor = Color(0xCC1E1E1E)
