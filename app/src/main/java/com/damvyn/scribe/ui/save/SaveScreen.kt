@@ -411,7 +411,7 @@ private fun PageSheet(page: Page, index: Int, count: Int, options: PdfOptions, c
 
 /** Lighter ↔ darker for Grayscale and B&W; applied when the finger lifts. */
 @Composable
-private fun DarknessSlider(darkness: Float, onChange: (Float) -> Unit) {
+internal fun DarknessSlider(darkness: Float, onChange: (Float) -> Unit) {
     var level by remember(darkness) { mutableFloatStateOf(darkness) }
     val label = stringResource(R.string.darkness)
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -430,12 +430,12 @@ private fun DarknessSlider(darkness: Float, onChange: (Float) -> Unit) {
 
 /** One row of choices; scrolls sideways if a translation makes them too wide. */
 @Composable
-private fun Chips(content: @Composable () -> Unit) {
+internal fun Chips(content: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 }
 
 @Composable
-private fun Choice(selected: Boolean, label: Int, onClick: () -> Unit) {
+internal fun Choice(selected: Boolean, label: Int, onClick: () -> Unit) {
     FilterChip(
         selected = selected,
         onClick = onClick,

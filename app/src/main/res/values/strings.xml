@@ -91,4 +91,16 @@
     <string name="rename_failed">This PDF couldn\'t be renamed. Try renaming it in your Files app.</string>
     <string name="delete_failed">This PDF couldn\'t be deleted. Try deleting it in your Files app.</string>
     <string name="pdf_options">Options for %1$s</string>
+    <string name="settings">Settings</string>
+    <string name="settings_camera">Camera</string>
+    <string name="camera_scribe">Scribe camera</string>
+    <string name="camera_google">Google scanner</string>
+    <string name="camera_scribe_hint">Works on every phone. Finds the page and crops it for you.</string>
+    <string name="camera_google_hint">Google’s document scanner: auto-capture, removes shadows and fingers. Needs Google Play services; otherwise the Scribe camera opens.</string>
+    <string name="appearance">Appearance</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Light</string>
+    <string name="theme_dark">Dark</string>
+    <string name="pdf_defaults">New PDF defaults</string>
+    <string name="pdf_defaults_hint">Every new PDF starts with these. You can still change them before saving.</string>
 </resources>

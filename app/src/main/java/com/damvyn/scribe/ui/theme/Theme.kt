@@ -4,7 +4,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
 private val ScribeColors = darkColorScheme(
@@ -46,11 +48,42 @@ private val ScribeShapes = Shapes(
     large = RoundedCornerShape(20.dp),
 )
 
-/** The app is dark-only by design, so there is no light scheme or dynamic color. */
+private val ScribeLightColors = lightColorScheme(
+    primary = LightAccent,
+    onPrimary = Color.White,
+    primaryContainer = OnAccentSoft,
+    onPrimaryContainer = AccentSoft,
+    secondary = LightAccent,
+    onSecondary = Color.White,
+    secondaryContainer = LightSurface2,
+    onSecondaryContainer = LightText,
+    tertiary = LightAccent,
+    onTertiary = Color.White,
+    tertiaryContainer = OnAccentSoft,
+    onTertiaryContainer = AccentSoft,
+    background = LightBackground,
+    onBackground = LightText,
+    surface = LightBackground,
+    onSurface = LightText,
+    surfaceVariant = LightSurface2,
+    onSurfaceVariant = LightTextSecondary,
+    surfaceContainerLow = LightSurface1,
+    surfaceContainer = LightSurface1,
+    surfaceContainerHigh = LightSurface2,
+    surfaceContainerHighest = LightSurface2,
+    outline = LightTextSecondary,
+    outlineVariant = LightSurface2,
+    error = LightDanger,
+    inverseSurface = Surface2,
+    inverseOnSurface = TextPrimary,
+    inversePrimary = Accent,
+)
+
+/** Dark by default ("Camera first"); light when chosen in Settings. No dynamic color. */
 @Composable
-fun ScribeTheme(content: @Composable () -> Unit) {
+fun ScribeTheme(dark: Boolean = true, content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = ScribeColors,
+        colorScheme = if (dark) ScribeColors else ScribeLightColors,
         shapes = ScribeShapes,
         content = content,
     )

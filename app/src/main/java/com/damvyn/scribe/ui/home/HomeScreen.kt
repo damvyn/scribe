@@ -70,6 +70,7 @@ fun HomeScreen(
     onRenamePdf: (RecentPdf, newName: String) -> Unit,
     onDeletePdf: (RecentPdf) -> Unit,
     onRemovePdf: (RecentPdf) -> Unit,
+    onSettings: () -> Unit,
 ) {
     // Which PDF a dialog is open for (by uri, so it survives rotation).
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
@@ -83,11 +84,16 @@ fun HomeScreen(
                 .padding(padding)
                 .padding(horizontal = 20.dp),
         ) {
-            Text(
-                stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.padding(top = 16.dp, bottom = 20.dp),
-            )
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.headlineMedium,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = onSettings) {
+                    Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings))
+                }
+            }
             if (recents.isEmpty()) {
                 EmptyState(Modifier.weight(1f))
             } else {
@@ -338,5 +344,5 @@ private fun CaptureBar(onCamera: () -> Unit, onGallery: () -> Unit) {
 @Preview(showBackground = true, backgroundColor = 0xFF121212, widthDp = 360, heightDp = 760)
 @Composable
 private fun HomeScreenPreview() {
-    ScribeTheme { HomeScreen(emptyList(), onCamera = {}, onGallery = {}, onOpenPdf = {}, onSharePdf = {}, onRenamePdf = { _, _ -> }, onDeletePdf = {}, onRemovePdf = {}) }
+    ScribeTheme { HomeScreen(emptyList(), onCamera = {}, onGallery = {}, onOpenPdf = {}, onSharePdf = {}, onRenamePdf = { _, _ -> }, onDeletePdf = {}, onRemovePdf = {}, onSettings = {}) }
 }

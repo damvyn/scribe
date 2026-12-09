@@ -97,4 +97,16 @@
     <string name="rename_failed">Не вдалося перейменувати цей PDF. Спробуйте зробити це в додатку «Файли».</string>
     <string name="delete_failed">Не вдалося видалити цей PDF. Спробуйте зробити це в додатку «Файли».</string>
     <string name="pdf_options">Дії з %1$s</string>
+    <string name="settings">Налаштування</string>
+    <string name="settings_camera">Камера</string>
+    <string name="camera_scribe">Камера Scribe</string>
+    <string name="camera_google">Сканер Google</string>
+    <string name="camera_scribe_hint">Працює на будь-якому телефоні. Сама знаходить сторінку й обрізає її.</string>
+    <string name="camera_google_hint">Сканер документів Google: автозйомка, прибирає тіні й пальці. Потрібні сервіси Google Play; без них відкриється камера Scribe.</string>
+    <string name="appearance">Вигляд</string>
+    <string name="theme_system">Як у системі</string>
+    <string name="theme_light">Світлий</string>
+    <string name="theme_dark">Темний</string>
+    <string name="pdf_defaults">Нові PDF за замовчуванням</string>
+    <string name="pdf_defaults_hint">Кожен новий PDF починається з цих налаштувань. Їх можна змінити перед збереженням.</string>
 </resources>

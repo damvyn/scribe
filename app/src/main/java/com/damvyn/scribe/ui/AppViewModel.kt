@@ -8,6 +8,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
+import com.damvyn.scribe.settings.AppSettings
+import com.damvyn.scribe.settings.SettingsStore
 import androidx.lifecycle.viewModelScope
 import com.damvyn.scribe.R
 import com.damvyn.scribe.pages.PageList
@@ -55,8 +57,14 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     var export by mutableStateOf<ExportState>(ExportState.Idle)
         private set
 
+    private val settingsStore = SettingsStore(app)
+
+    /** Settings screen: camera, theme and the defaults for new PDFs. */
+    var settings by mutableStateOf(settingsStore.load())
+        private set
+
     /** Save screen settings, kept while the user goes back to edit and saves again. */
-    var options by mutableStateOf(PdfOptions())
+    var options by mutableStateOf(settings.defaults)
 
     /** The file name typed on the Save screen; null until then (a dated default is used). */
     var fileName by mutableStateOf<String?>(null)
@@ -180,6 +188,13 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         discard()
     }
 
+    fun updateSettings(new: AppSettings) {
+        settings = new
+        settingsStore.save(new)
+        // A PDF already in progress keeps what the user chose for it; otherwise start from the new defaults.
+        if (pages.isEmpty()) options = new.defaults
+    }
+
     fun rotatePage(id: Long) = updatePages(pages.rotate(id))
 
     fun forgetRecent(uri: String) = storeRecents(recents.filterNot { it.uri == uri })
@@ -218,6 +233,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     fun discard() {
+        options = settings.defaults
         updatePages(PageList())
         store.clearAll()
     }

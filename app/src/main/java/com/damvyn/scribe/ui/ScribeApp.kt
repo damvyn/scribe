@@ -8,11 +8,16 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -32,8 +37,12 @@ import com.damvyn.scribe.ui.home.HomeScreen
 import com.damvyn.scribe.ui.save.SaveScreen
 import com.damvyn.scribe.ui.pages.PagesScreen
 import com.damvyn.scribe.ui.scan.rememberDocumentScanner
+import com.damvyn.scribe.settings.CameraChoice
+import com.damvyn.scribe.settings.ThemeChoice
+import com.damvyn.scribe.ui.settings.SettingsScreen
+import com.damvyn.scribe.ui.theme.ScribeTheme
 
-private enum class Screen { Home, Pages, Camera, Adjust, Save, Done }
+private enum class Screen { Home, Pages, Camera, Adjust, Save, Done, Settings }
 
 private fun pdfExists(context: android.content.Context, uri: String) =
     com.damvyn.scribe.pdf.PdfExporter(context).exists(uri.toUri())
@@ -41,9 +50,29 @@ private fun pdfExists(context: android.content.Context, uri: String) =
 /** Top-level screen switching. The app is small enough not to need a navigation library. */
 @Composable
 fun ScribeApp(vm: AppViewModel = viewModel()) {
+    val screenState = rememberSaveable { mutableStateOf(Screen.Home) }
+    val screen by screenState
+    val dark = when (vm.settings.theme) {
+        ThemeChoice.System -> isSystemInDarkTheme()
+        ThemeChoice.Light -> false
+        ThemeChoice.Dark -> true
+    }
+    // The camera is always black, whatever the theme.
+    val darkScreen = dark || screen == Screen.Camera
+    val activity = LocalContext.current.findActivity() as? ComponentActivity
+    LaunchedEffect(darkScreen) {
+        val bars = if (darkScreen) SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+        else SystemBarStyle.light(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT)
+        activity?.enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
+    }
+    ScribeTheme(dark = darkScreen) { ScribeScreens(vm, screenState) }
+}
+
+@Composable
+private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
     val context = LocalContext.current
     val pages = vm.pages
-    var screen by rememberSaveable { mutableStateOf(Screen.Home) }
+    var screen by screenState
     var adjustId by rememberSaveable { mutableLongStateOf(-1L) }
     // Edit edges can be opened from Pages or from the Save preview; go back to where it came from.
     var adjustFrom by rememberSaveable { mutableStateOf(Screen.Pages) }
@@ -66,15 +95,18 @@ fun ScribeApp(vm: AppViewModel = viewModel()) {
     }
     val openGallery = { picker.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly)) }
 
-    // Camera button: Google's document scanner where Play services support it; otherwise
-    // the app's own camera, which detects and crops the page itself (OpenCV).
-    val openCamera = rememberDocumentScanner(
+    // Camera button: the camera chosen in Settings. Scribe's own camera (CameraX + OpenCV) by
+    // default; Google's document scanner if chosen, falling back to ours without Play services.
+    val openScanner = rememberDocumentScanner(
         onPages = { scanned ->
             vm.addScannedPages(scanned)
             screen = Screen.Pages
         },
         onUnavailable = { screen = Screen.Camera },
     )
+    val openCamera = {
+        if (vm.settings.camera == CameraChoice.Google) openScanner() else screen = Screen.Camera
+    }
 
     fun leaveCamera() {
         screen = when (cameraExit(pages.size)) {
@@ -86,6 +118,7 @@ fun ScribeApp(vm: AppViewModel = viewModel()) {
         if (pages.isEmpty()) screen = Screen.Home else confirmDiscard = true
     }
     BackHandler(enabled = screen == Screen.Pages) { leavePages() }
+    BackHandler(enabled = screen == Screen.Settings) { screen = Screen.Home }
     BackHandler(enabled = screen == Screen.Camera) { leaveCamera() }
     BackHandler(enabled = screen == Screen.Adjust) { screen = adjustFrom }
     BackHandler(enabled = screen == Screen.Save) {
@@ -119,7 +152,9 @@ fun ScribeApp(vm: AppViewModel = viewModel()) {
             onRenamePdf = { pdf, name -> vm.renameRecent(pdf.uri, name) },
             onDeletePdf = { pdf -> vm.deleteRecent(pdf.uri) },
             onRemovePdf = { pdf -> vm.forgetRecent(pdf.uri) },
+            onSettings = { screen = Screen.Settings },
         )
+        Screen.Settings -> SettingsScreen(vm.settings, vm::updateSettings)
         Screen.Camera -> CameraScreen(
             store = vm.store,
             pageCount = pages.size,

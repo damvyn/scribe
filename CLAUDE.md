@@ -12,7 +12,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## UI style ("Camera first", chosen 2026-12-09)
 
-- Dark theme by default: background `#121212`, surfaces `#1E1E1E` / `#2A2A2A`, text `#F5F5F5`, secondary text `#A1A1AA`.
+- Dark theme by default (Settings → Appearance also offers System / Light; light colors in `ui/theme/Color.kt`, teal darkened to `#0D9488`; the camera stays black): background `#121212`, surfaces `#1E1E1E` / `#2A2A2A`, text `#F5F5F5`, secondary text `#A1A1AA`.
 - Teal accent `#2DD4BF`, with `#042F2E` for content on the accent. Selected/soft state: `#134E4A` background, `#CCFBF1` text.
 - Camera: black full-screen view with a 3:4 viewfinder, a page-count pill, the last page's thumbnail on the left, the teal shutter in the center, and a Done button on the right.
 - Home: "Recent PDFs" list, with a large round shutter button centered at the bottom and a Gallery button to its left.
@@ -22,6 +22,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Done: Open / Share, Back to edit / Finish. Pages are kept until Finish, so a page can be fixed and the PDF saved again; system back = Back to edit.
 - Rounded corners around 14dp, and pill-shaped buttons.
 - App icon "scan frame" (chosen 2026-12-09): a white page inside teal corner brackets on `#121212` (`drawable/ic_launcher_foreground.xml`, kept inside the 66dp safe zone; `ic_launcher_monochrome.xml` for themed icons; `ic_scan_mark.xml` is the same mark without padding, used in Home's empty state).
+- Settings (gear, top right on Home; `ui/settings/SettingsScreen.kt`, added 2026-12-09): camera (Scribe camera default / Google scanner), appearance, and defaults for new PDFs (page size, margins, color, darkness, quality). Stored as text in SharedPreferences (`settings/AppSettings.kt` + `SettingsStore`, unit-tested). A PDF in progress keeps its own options; Finish/discard resets them to the defaults.
 - Home: long-press a recent PDF for Rename, Remove from list, or Delete (with confirmation).
 
 ## Languages
@@ -49,8 +50,8 @@ Use the Gradle wrapper via `.\gradlew.bat` (or `./gradlew` from Git Bash):
 ## Android 13+ media and camera
 
 - Gallery: use the system Photo Picker (`ActivityResultContracts.PickMultipleVisualMedia`). It needs **no** runtime permission. Don't request `READ_MEDIA_IMAGES` or `READ_EXTERNAL_STORAGE`.
-- Camera button: opens Google's ML Kit Document Scanner (`ui/scan/DocumentScanner.kt`, chosen by the user 2026-12-09). It finds the page edges, crops and straightens each page, and supports several pages in a row. It runs in Google Play services, so it needs no `CAMERA` permission of our own. Its JPEGs are copied into `files/pages/` (`PageStore.import`).
-- If the scanner can't start, the app falls back to its own CameraX camera (`ui/camera/CameraScreen.kt`). This happens with no Play services, and also with microG, which the user's test phone has. That camera requests `CAMERA` at runtime and binds with the PreviewView viewport, so photos match the viewfinder.
+- Camera button: opens the camera chosen in Settings. Default is Scribe's own camera; the user can switch to Google's ML Kit Document Scanner (`ui/scan/DocumentScanner.kt`), whose layout we can't change. It finds the page edges, crops and straightens each page, and supports several pages in a row. It runs in Google Play services, so it needs no `CAMERA` permission of our own. Its JPEGs are copied into `files/pages/` (`PageStore.import`).
+- If Google's scanner is chosen but can't start, the app falls back to its own CameraX camera (`ui/camera/CameraScreen.kt`). This happens with no Play services, and also with microG, which the user's test phone has. That camera requests `CAMERA` at runtime and binds with the PreviewView viewport, so photos match the viewfinder.
 - Page detection for our own camera uses OpenCV 5.1 (`pages/DocumentDetector.kt`); the user accepted its ~33 MB size. Contour functions such as `approxPolyDP` and `contourArea` are in `org.opencv.geometry.Geometry` in OpenCV 5, not in `Imgproc`. The straightening is done with Android `Matrix.setPolyToPoly` (`PageProcessor`). The pure corner math is in `pages/Quad.kt` and is unit-tested.
 - `abiFilters` keeps only `arm64-v8a` and `armeabi-v7a`. Add `x86_64` to run on the emulator.
 - App state (the page list and background crop jobs) lives in `ui/AppViewModel.kt` with a `SavedStateHandle`. A `Page` keeps `uri` (shown and used), `source` (the original photo) and `corners` (the crop applied, as normalized `Quad` coordinates), so pages can be re-cropped from the original.
