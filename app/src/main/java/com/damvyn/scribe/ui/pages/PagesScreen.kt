@@ -158,6 +158,7 @@ fun PagesScreen(
                         busy = page.id in processing,
                         onOpen = { onOpenPage(page.id) },
                         onRemove = { removePage(page, index) },
+                        onRotate = { onPagesChange(pages.rotate(page.id)) },
                         // Same modifier structure whether dragging or not, so the drag
                         // gesture isn't restarted when the item starts moving.
                         modifier = Modifier
@@ -208,6 +209,7 @@ private fun PageTile(
     busy: Boolean,
     onOpen: () -> Unit,
     onRemove: () -> Unit,
+    onRotate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
@@ -244,6 +246,19 @@ private fun PageTile(
                     Icon(
                         painterResource(R.drawable.ic_close),
                         contentDescription = stringResource(R.string.remove_page, number),
+                        modifier = Modifier.padding(4.dp).size(18.dp),
+                    )
+                }
+            }
+            // Rotating here is quicker than in the Save preview when there are many pages.
+            IconButton(
+                onClick = onRotate,
+                modifier = Modifier.align(Alignment.BottomEnd).size(40.dp),
+            ) {
+                Surface(shape = CircleShape, color = Color.Black.copy(alpha = 0.6f), contentColor = Color.White) {
+                    Icon(
+                        painterResource(R.drawable.ic_rotate),
+                        contentDescription = stringResource(R.string.rotate_page, number),
                         modifier = Modifier.padding(4.dp).size(18.dp),
                     )
                 }

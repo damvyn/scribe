@@ -47,6 +47,7 @@
     <string name="darker">Darker</string>
     <string name="darkness">Text darkness</string>
     <string name="rotate">Rotate</string>
+    <string name="rotate_page">Rotate page %1$d</string>
     <string name="edit_edges">Edit edges</string>
     <string name="quality">Quality</string>
     <string name="quality_small">Small</string>

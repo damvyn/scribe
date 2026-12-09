@@ -49,6 +49,7 @@
     <string name="darker">Темніше</string>
     <string name="darkness">Темність тексту</string>
     <string name="rotate">Повернути</string>
+    <string name="rotate_page">Повернути сторінку %1$d</string>
     <string name="edit_edges">Змінити краї</string>
     <string name="quality">Якість</string>
     <string name="quality_small">Мала</string>
