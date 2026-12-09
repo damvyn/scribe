@@ -50,7 +50,7 @@ jobs:
       - name: Lint release build
         # app/lint.xml turns security issues into errors, so they fail this job.
         run: ./gradlew lintRelease --stacktrace
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: lint-release-report
