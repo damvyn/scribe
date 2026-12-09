@@ -46,6 +46,16 @@
     <string name="color_bw">Ч/Б</string>
     <string name="enhance">Покращити</string>
     <string name="enhance_hint">Білий папір, чіткіший текст</string>
+    <string name="tab_adjust">Корекція</string>
+    <string name="apply_this_page">Ця сторінка</string>
+    <string name="apply_all_pages">Усі сторінки</string>
+    <string name="strength">Сила</string>
+    <string name="brightness">Яскравість</string>
+    <string name="contrast">Контраст</string>
+    <string name="sharpness">Різкість</string>
+    <string name="reset_adjustments">Скинути</string>
+    <string name="adjust_value">%1$+d</string>
+    <string name="adjust_bw_hint">Для Ч/Б є свій повзунок «світліше ↔ темніше» на вкладці «Колір».</string>
     <string name="lighter">Світліше</string>
     <string name="darker">Темніше</string>
     <string name="darkness">Темність тексту</string>

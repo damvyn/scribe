@@ -90,6 +90,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.damvyn.scribe.R
 import com.damvyn.scribe.pages.Page
+import com.damvyn.scribe.pdf.Adjust
 import com.damvyn.scribe.pdf.ColorMode
 import com.damvyn.scribe.pdf.PageSize
 import com.damvyn.scribe.pdf.PdfExporter
@@ -103,7 +104,9 @@ import com.damvyn.scribe.ui.ExportState
 import java.time.LocalDate
 import kotlin.math.roundToInt
 
-private enum class SaveTab(val label: Int) { Page(R.string.tab_page), Color(R.string.color), Quality(R.string.quality), SaveTo(R.string.tab_save) }
+private enum class SaveTab(val label: Int) {
+    Page(R.string.tab_page), Color(R.string.color), Adjust(R.string.tab_adjust), Quality(R.string.quality), SaveTo(R.string.tab_save),
+}
 
 /**
  * Save PDF: a large, zoomable preview of every page as it will print, settings in tabs below it
@@ -120,6 +123,8 @@ fun SaveScreen(
     onSave: (PdfOptions, fileName: String, target: Uri?) -> Unit,
     onOpenPage: (Long) -> Unit,
     onRotatePage: (Long) -> Unit,
+    onAdjustPage: (Long, Adjust) -> Unit,
+    onAdjustAll: (Adjust) -> Unit,
     previewPage: Int = 0,
     onPreviewPageChange: (Int) -> Unit = {},
 ) {
@@ -156,16 +161,24 @@ fun SaveScreen(
                 modifier = Modifier.padding(top = 6.dp),
             ) {
                 SaveTab.entries.forEach { t ->
+                    // Five tabs on a 360 dp screen: no extra side padding, so "Сторінка" still fits.
                     Tab(
                         selected = tab == t,
                         onClick = { tab = t },
-                        text = { Text(stringResource(t.label), maxLines = 1) },
                         selectedContentColor = MaterialTheme.colorScheme.primary,
                         unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    ) {
+                        Text(
+                            stringResource(t.label),
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 2.dp, vertical = 14.dp),
+                        )
+                    }
                 }
             }
             // Each tab is one compact row (Color adds the slider when it applies); the preview gets the rest.
+            // Adjust has more: it scrolls inside a fixed height instead of taking the preview's space.
             Box(Modifier.fillMaxWidth().animateContentSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
                 when (tab) {
                     SaveTab.Page -> Chips {
@@ -180,11 +193,19 @@ fun SaveScreen(
                             Choice(options.color == ColorMode.Grayscale, R.string.color_gray) { set { copy(color = ColorMode.Grayscale) } }
                             Choice(options.color == ColorMode.BlackWhite, R.string.color_bw) { set { copy(color = ColorMode.BlackWhite) } }
                         }
-                        if (options.color == ColorMode.Original) {
-                            EnhanceRow(options.enhance) { set { copy(enhance = !enhance) } }
-                        } else {
+                        if (options.color != ColorMode.Original) {
                             DarknessSlider(options.darkness) { set { copy(darkness = it) } }
                         }
+                    }
+                    SaveTab.Adjust -> {
+                        val page = pages.getOrNull(currentPage)
+                        AdjustPanel(
+                            options = options,
+                            page = page,
+                            pageCount = pages.size,
+                            onAdjustPage = { a -> page?.let { onAdjustPage(it.id, a) } },
+                            onAdjustAll = onAdjustAll,
+                        )
                     }
                     SaveTab.Quality -> Chips {
                         Choice(options.quality == Quality.Small, R.string.quality_small) { set { copy(quality = Quality.Small) } }
@@ -218,7 +239,7 @@ fun SaveScreen(
                 Icon(painterResource(R.drawable.ic_check), null, Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
                 // The size estimate rides on the button, so it is visible whatever tab is open.
-                val size = Formatter.formatShortFileSize(LocalContext.current, estimateBytes(pages.size, options))
+                val size = Formatter.formatShortFileSize(LocalContext.current, estimateBytes(pages.map { it.adjust ?: options.adjust }, options))
                 Text(stringResource(R.string.save_pdf_size, size), style = MaterialTheme.typography.titleSmall, maxLines = 1)
             }
         }
@@ -369,7 +390,10 @@ private class PreviewCache {
     private val map = object : LinkedHashMap<String, ImageBitmap>(8, 0.75f, true) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, ImageBitmap>?) = size > 4
     }
-    fun key(page: Page, o: PdfOptions) = "${page.uri}|${page.rotation}|${o.color}|${o.enhanced}|${o.darkness}|${o.dpi}|${o.pageSize}"
+    fun key(page: Page, o: PdfOptions): String {
+        val a = page.adjust ?: o.adjust
+        return "${page.uri}|${page.rotation}|${o.color}|$a|${o.darkness}|${o.dpi(a)}|${o.pageSize}"
+    }
     operator fun get(key: String): ImageBitmap? = map[key]
     operator fun set(key: String, image: ImageBitmap) { map[key] = image }
 }

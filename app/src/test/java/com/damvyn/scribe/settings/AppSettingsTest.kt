@@ -1,5 +1,6 @@
 package com.damvyn.scribe.settings
 
+import com.damvyn.scribe.pdf.Adjust
 import com.damvyn.scribe.pdf.ColorMode
 import com.damvyn.scribe.pdf.PageSize
 import com.damvyn.scribe.pdf.PdfOptions
@@ -63,11 +64,19 @@ class AppSettingsTest {
 
     @Test
     fun enhanceIsOnByDefaultAndCanBeTurnedOff() {
-        assertEquals(true, AppSettings().defaults.enhance)
-        assertEquals(true, AppSettings.fromMap(emptyMap()).defaults.enhance) // settings saved before Enhance existed
-        val off = AppSettings(defaults = PdfOptions(enhance = false))
+        assertEquals(true, AppSettings().defaults.adjust.enhance)
+        assertEquals(true, AppSettings.fromMap(emptyMap()).defaults.adjust.enhance) // settings saved before Enhance existed
+        val off = AppSettings(defaults = PdfOptions(adjust = Adjust(enhance = false)))
         assertEquals(mapOf("enhance" to "false"), off.changedMap())
         assertEquals(off, AppSettings.fromMap(off.changedMap()))
+    }
+
+    @Test
+    fun adjustmentsRoundTripAndStayInRange() {
+        val custom = AppSettings(defaults = PdfOptions(adjust = Adjust(enhance = false, strength = 0.8f, brightness = -0.3f, contrast = 0.4f, sharpness = 0f)))
+        assertEquals(custom, AppSettings.fromMap(custom.changedMap()))
+        val wild = AppSettings.fromMap(mapOf("strength" to "7", "brightness" to "-9", "contrast" to "NaN", "sharpness" to "x"))
+        assertEquals(Adjust(strength = 1f, brightness = -1f), wild.defaults.adjust)
     }
 
     @Test

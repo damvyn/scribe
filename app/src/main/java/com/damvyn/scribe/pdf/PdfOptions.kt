@@ -30,13 +30,14 @@ data class PdfOptions(
     val margins: Boolean = true,
     /** Grayscale and Black & White: -1 (lighter) to 1 (darker). */
     val darkness: Float = 0f,
-    /** Original only: white paper, no shadows, sharper text ([colorAgainstPaper]). */
-    val enhance: Boolean = true,
+    /** The Adjust tab's settings for every page that has none of its own ([com.damvyn.scribe.pages.Page.adjust]). */
+    val adjust: Adjust = Adjust(),
 ) {
-    /** Enhanced colour pages are documents too, so they get the text resolution. */
-    val enhanced: Boolean get() = color == ColorMode.Original && enhance
+    /** True if a page with [adjust] gets [Enhance]: Original colour only. */
+    fun enhanced(adjust: Adjust = this.adjust): Boolean = color == ColorMode.Original && adjust.enhance
 
-    val dpi: Int get() = if (color == ColorMode.Original && !enhance) quality.colorDpi else quality.scanDpi
+    /** Enhanced colour pages are documents too, so they get the text resolution. */
+    fun dpi(adjust: Adjust = this.adjust): Int = if (color == ColorMode.Original && !adjust.enhance) quality.colorDpi else quality.scanDpi
 }
 
 /** Where an image goes on its page, in points, with the origin at the bottom-left (PDF style). */
@@ -74,18 +75,21 @@ fun maxImageSide(size: PageSize, dpi: Int): Int {
     return (longestPt / 72f * dpi).roundToInt()
 }
 
-/** Rough file size, shown as "About 1.2 MB" before saving. */
-fun estimateBytes(pageCount: Int, options: PdfOptions): Long {
-    val perPage = when {
+/** Rough file size, shown as "About 1.2 MB" before saving: every page with the default adjustments. */
+fun estimateBytes(pageCount: Int, options: PdfOptions): Long = estimateBytes(List(pageCount) { options.adjust }, options)
+
+/** Rough file size for pages with these adjustments (each page's own, or the default). */
+fun estimateBytes(pages: List<Adjust>, options: PdfOptions): Long = pages.sumOf { adjust ->
+    if (options.enhanced(adjust)) {
         // More pixels than plain Original, and crisp text costs bytes: measured 1.1–1.9 MB per textbook page at Best.
-        options.enhanced -> when (options.quality) {
+        when (options.quality) {
             Quality.Small -> 200_000L
             Quality.Balanced -> 500_000L
             Quality.Best -> 1_400_000L
         }
-        else -> perPageWithoutEnhance(options)
+    } else {
+        perPageWithoutEnhance(options)
     }
-    return pageCount * perPage
 }
 
 private fun perPageWithoutEnhance(options: PdfOptions): Long =

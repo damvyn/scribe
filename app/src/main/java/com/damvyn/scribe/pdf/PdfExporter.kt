@@ -56,35 +56,48 @@ class PdfExporter(context: Context) {
 
     private suspend fun write(pages: List<Page>, options: PdfOptions, title: String, out: OutputStream, onProgress: (Int) -> Unit) {
         val writer = PdfWriter(out)
-        val maxSide = maxImageSide(options.pageSize, options.dpi)
         pages.forEachIndexed { i, page ->
             coroutineContext.ensureActive()
-            val bitmap = decode(page, maxSide) ?: error("Cannot read page ${i + 1}")
-            try {
-                val place = placeImage(options.pageSize, bitmap.width, bitmap.height, options.margins)
-                val image = when (options.color) {
-                    ColorMode.Original if options.enhance -> {
-                        val enhanced = Enhance.enhance(bitmap) ?: error("Filter unavailable")
-                        try { jpeg(enhanced, options) } finally { enhanced.recycle() }
-                    }
-                    ColorMode.Original -> jpeg(bitmap, options)
-                    ColorMode.Grayscale -> {
-                        val gray = BlackWhite.grayscale(bitmap, options.darkness) ?: error("Filter unavailable")
-                        val shaded = grayBitmap(gray, bitmap.width, bitmap.height)
-                        try { jpeg(shaded, options) } finally { shaded.recycle() }
-                    }
-                    ColorMode.BlackWhite -> {
-                        val bw = BlackWhite.blackWhite(bitmap, options.darkness) ?: error("Filter unavailable")
-                        PdfImage.bilevel(packBits(bw, bitmap.width, bitmap.height), bitmap.width, bitmap.height)
-                    }
-                }
-                writer.addPage(image, place)
-            } finally {
-                bitmap.recycle()
+            val adjust = page.adjust ?: options.adjust
+            val bitmap = decode(page, maxImageSide(options.pageSize, options.dpi(adjust))) ?: error("Cannot read page ${i + 1}")
+            val w = bitmap.width
+            val h = bitmap.height
+            val place = placeImage(options.pageSize, w, h, options.margins)
+            val image = if (options.color == ColorMode.BlackWhite) {
+                val bw = try { BlackWhite.blackWhite(bitmap, options.darkness) } finally { bitmap.recycle() }
+                PdfImage.bilevel(packBits(bw ?: error("Filter unavailable"), w, h), w, h)
+            } else {
+                val filtered = filter(bitmap, options, adjust) ?: error("Filter unavailable")
+                try { jpeg(filtered, options) } finally { filtered.recycle() }
             }
+            writer.addPage(image, place)
             onProgress(i + 1)
         }
         writer.finish(title)
+    }
+
+    /**
+     * Original or Grayscale [bitmap] with the page's [adjust]ments, as it goes into the PDF. Takes
+     * over [bitmap] (recycles it if it makes a new one). Null if OpenCV is missing.
+     */
+    private fun filter(bitmap: Bitmap, options: PdfOptions, adjust: Adjust): Bitmap? {
+        val a = adjust.clamped()
+        return when (options.color) {
+            ColorMode.Original -> {
+                // Enhance sharpens on its own, so the sharpness slider goes to it instead.
+                val base = if (a.enhance) Enhance.enhance(bitmap, a.strength, a.sharpness).also { bitmap.recycle() } else bitmap
+                base ?: return null
+                val out = Adjustments.color(base, a.brightness, a.contrast, if (a.enhance) 0f else a.sharpness)
+                if (out !== base) base.recycle()
+                out
+            }
+            ColorMode.Grayscale, ColorMode.BlackWhite -> {
+                val w = bitmap.width
+                val h = bitmap.height
+                val gray = try { BlackWhite.grayscale(bitmap, options.darkness) } finally { bitmap.recycle() } ?: return null
+                Adjustments.gray(gray, w, h, a.brightness, a.contrast, a.sharpness)?.let { grayBitmap(it, w, h) }
+            }
+        }
     }
 
     private fun jpeg(bitmap: Bitmap, options: PdfOptions): PdfImage {
@@ -98,21 +111,13 @@ class PdfExporter(context: Context) {
      * (capped at [maxSide]), so zooming into the preview shows the pixels that go into the PDF.
      */
     suspend fun preview(page: Page, options: PdfOptions, maxSide: Int = 2800): Bitmap? = withContext(Dispatchers.Default) {
-        val bitmap = decode(page, minOf(maxSide, maxImageSide(options.pageSize, options.dpi))) ?: return@withContext null
+        val adjust = page.adjust ?: options.adjust
+        val bitmap = decode(page, minOf(maxSide, maxImageSide(options.pageSize, options.dpi(adjust)))) ?: return@withContext null
+        if (options.color != ColorMode.BlackWhite) return@withContext filter(bitmap, options, adjust)
         val w = bitmap.width
         val h = bitmap.height
-        val filtered = when (options.color) {
-            ColorMode.Original if options.enhance -> {
-                val enhanced = Enhance.enhance(bitmap)
-                bitmap.recycle()
-                return@withContext enhanced
-            }
-            ColorMode.Original -> return@withContext bitmap
-            ColorMode.Grayscale -> BlackWhite.grayscale(bitmap, options.darkness)
-            ColorMode.BlackWhite -> BlackWhite.blackWhite(bitmap, options.darkness)
-        }
-        bitmap.recycle()
-        filtered?.let { grayBitmap(it, w, h) }
+        val bw = try { BlackWhite.blackWhite(bitmap, options.darkness) } finally { bitmap.recycle() }
+        bw?.let { grayBitmap(it, w, h) }
     }
 
     /** One byte per pixel (0 black … 255 white) as an opaque bitmap. */

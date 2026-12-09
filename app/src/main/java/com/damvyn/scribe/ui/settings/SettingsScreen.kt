@@ -77,7 +77,7 @@ fun SettingsScreen(settings: AppSettings, onChange: (AppSettings) -> Unit) {
                 Choice(pdf.color == ColorMode.BlackWhite, R.string.color_bw) { setPdf { copy(color = ColorMode.BlackWhite) } }
             }
             if (pdf.color == ColorMode.Original) {
-                EnhanceRow(pdf.enhance) { setPdf { copy(enhance = !enhance) } }
+                EnhanceRow(pdf.adjust.enhance) { setPdf { copy(adjust = adjust.copy(enhance = !adjust.enhance)) } }
             } else {
                 DarknessSlider(pdf.darkness) { d -> setPdf { copy(darkness = d) } }
             }

@@ -220,6 +220,8 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
                 screen = Screen.Adjust
             },
             onRotatePage = vm::rotatePage,
+            onAdjustPage = vm::adjustPage,
+            onAdjustAll = vm::adjustAllPages,
             previewPage = previewPage,
             onPreviewPageChange = { previewPage = it },
         )

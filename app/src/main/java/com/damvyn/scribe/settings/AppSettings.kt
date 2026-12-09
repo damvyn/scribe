@@ -1,5 +1,6 @@
 package com.damvyn.scribe.settings
 
+import com.damvyn.scribe.pdf.Adjust
 import com.damvyn.scribe.pdf.PdfOptions
 
 /** Which camera the shutter button opens. */
@@ -55,6 +56,10 @@ private const val COLOR = "color"
 private const val DARKNESS = "darkness"
 private const val QUALITY = "quality"
 private const val ENHANCE = "enhance"
+private const val STRENGTH = "strength"
+private const val BRIGHTNESS = "brightness"
+private const val CONTRAST = "contrast"
+private const val SHARPNESS = "sharpness"
 
 /** PDF options as text: used for the Settings defaults and to keep a PDF in progress. */
 fun PdfOptions.toMap(): Map<String, String> = mapOf(
@@ -63,7 +68,11 @@ fun PdfOptions.toMap(): Map<String, String> = mapOf(
     COLOR to color.name,
     DARKNESS to darkness.toString(),
     QUALITY to quality.name,
-    ENHANCE to enhance.toString(),
+    ENHANCE to adjust.enhance.toString(),
+    STRENGTH to adjust.strength.toString(),
+    BRIGHTNESS to adjust.brightness.toString(),
+    CONTRAST to adjust.contrast.toString(),
+    SHARPNESS to adjust.sharpness.toString(),
 )
 
 /** Reads [toMap] back; anything missing, unknown or out of range keeps its default. */
@@ -74,11 +83,20 @@ fun pdfOptionsFromMap(map: Map<String, String?>): PdfOptions {
         color = enumOr(map[COLOR], base.color),
         quality = enumOr(map[QUALITY], base.quality),
         margins = map[MARGINS]?.toBooleanStrictOrNull() ?: base.margins,
-        enhance = map[ENHANCE]?.toBooleanStrictOrNull() ?: base.enhance,
         // "NaN" parses as a float but would break the slider and the B&W threshold.
-        darkness = map[DARKNESS]?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(-1f, 1f) ?: base.darkness,
+        darkness = map.float(DARKNESS, -1f, 1f) ?: base.darkness,
+        adjust = Adjust(
+            enhance = map[ENHANCE]?.toBooleanStrictOrNull() ?: base.adjust.enhance,
+            strength = map.float(STRENGTH, 0f, 1f) ?: base.adjust.strength,
+            brightness = map.float(BRIGHTNESS, -1f, 1f) ?: base.adjust.brightness,
+            contrast = map.float(CONTRAST, -1f, 1f) ?: base.adjust.contrast,
+            sharpness = map.float(SHARPNESS, 0f, 1f) ?: base.adjust.sharpness,
+        ),
     )
 }
+
+private fun Map<String, String?>.float(key: String, min: Float, max: Float): Float? =
+    this[key]?.toFloatOrNull()?.takeIf { it.isFinite() }?.coerceIn(min, max)
 
 private inline fun <reified E : Enum<E>> enumOr(name: String?, fallback: E): E =
     enumValues<E>().firstOrNull { it.name == name } ?: fallback

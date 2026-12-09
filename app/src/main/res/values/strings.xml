@@ -44,6 +44,16 @@
     <string name="color_bw">B&amp;W</string>
     <string name="enhance">Enhance</string>
     <string name="enhance_hint">White paper, sharper text</string>
+    <string name="tab_adjust">Adjust</string>
+    <string name="apply_this_page">This page</string>
+    <string name="apply_all_pages">All pages</string>
+    <string name="strength">Strength</string>
+    <string name="brightness">Brightness</string>
+    <string name="contrast">Contrast</string>
+    <string name="sharpness">Sharpness</string>
+    <string name="reset_adjustments">Reset</string>
+    <string name="adjust_value">%1$+d</string>
+    <string name="adjust_bw_hint">Black &amp; White has its own lighter ↔ darker slider on the Color tab.</string>
     <string name="lighter">Lighter</string>
     <string name="darker">Darker</string>
     <string name="darkness">Text darkness</string>

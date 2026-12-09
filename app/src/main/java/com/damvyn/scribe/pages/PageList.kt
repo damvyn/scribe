@@ -1,10 +1,13 @@
 package com.damvyn.scribe.pages
 
+import com.damvyn.scribe.pdf.Adjust
+
 /**
  * One page of the PDF being built.
  * [uri] is the image shown and used in the PDF (the cropped page, if cropped);
  * [source] is the original photo; [corners] is the crop applied to [source], or null if uncropped.
  * [rotation] (0, 90, 180 or 270, clockwise) is applied after the crop, when the page is drawn.
+ * [adjust] is set when the user adjusted only this page; null means the PDF's default.
  */
 data class Page(
     val id: Long,
@@ -12,6 +15,7 @@ data class Page(
     val source: String = uri,
     val corners: Quad? = null,
     val rotation: Int = 0,
+    val adjust: Adjust? = null,
 )
 
 /**
@@ -43,6 +47,13 @@ data class PageList(
     /** Turns a page a quarter turn clockwise. */
     fun rotate(id: Long): PageList = update(id) { it.copy(rotation = (it.rotation + 90) % 360) }
 
+    /** This page's own adjustments; null goes back to the PDF's default. */
+    fun adjust(id: Long, adjust: Adjust?): PageList = update(id) { it.copy(adjust = adjust) }
+
+    /** Every page back to the PDF's default adjustments ("All pages"). */
+    fun clearAdjustments(): PageList =
+        if (pages.none { it.adjust != null }) this else copy(pages = pages.map { it.copy(adjust = null) })
+
     fun remove(id: Long): PageList {
         val kept = pages.filterNot { it.id == id }
         return if (kept.size == pages.size) this else copy(pages = kept)
@@ -65,7 +76,9 @@ data class PageList(
     }
 
     /** Text form for saving across process death: one string per page. */
-    fun encode(): List<String> = pages.map { listOf(it.uri, it.source, it.corners?.encode().orEmpty(), it.rotation.toString()).joinToString(SEP) }
+    fun encode(): List<String> = pages.map {
+        listOf(it.uri, it.source, it.corners?.encode().orEmpty(), it.rotation.toString(), it.adjust?.encode().orEmpty()).joinToString(SEP)
+    }
 
     companion object {
         // URIs never contain a newline, so it is a safe separator.
@@ -77,9 +90,10 @@ data class PageList(
             var id = 1L
             val pages = saved.mapNotNull { line ->
                 val parts = line.split(SEP)
-                if (parts.size !in 3..4 || parts[0].isEmpty()) return@mapNotNull null
+                if (parts.size !in 3..5 || parts[0].isEmpty()) return@mapNotNull null
                 val rotation = parts.getOrNull(3)?.toIntOrNull()?.takeIf { it in listOf(0, 90, 180, 270) } ?: 0
-                Page(id++, uri = parts[0], source = parts[1].ifEmpty { parts[0] }, corners = Quad.decode(parts[2]), rotation = rotation)
+                val adjust = parts.getOrNull(4)?.let { Adjust.decode(it) }
+                Page(id++, uri = parts[0], source = parts[1].ifEmpty { parts[0] }, corners = Quad.decode(parts[2]), rotation = rotation, adjust = adjust)
             }
             return PageList(pages, id)
         }

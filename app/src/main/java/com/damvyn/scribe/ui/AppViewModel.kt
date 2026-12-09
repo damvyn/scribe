@@ -20,6 +20,7 @@ import com.damvyn.scribe.pages.PageList
 import com.damvyn.scribe.pages.PageProcessor
 import com.damvyn.scribe.pages.PageStore
 import com.damvyn.scribe.pages.Quad
+import com.damvyn.scribe.pdf.Adjust
 import com.damvyn.scribe.pdf.PdfExporter
 import com.damvyn.scribe.pdf.PdfOptions
 import com.damvyn.scribe.pdf.RecentPdf
@@ -221,6 +222,15 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     fun rotatePage(id: Long) = updatePages(pages.rotate(id))
+
+    /** Adjust tab, "This page": only this page gets [adjust]. */
+    fun adjustPage(id: Long, adjust: Adjust) = updatePages(pages.adjust(id, adjust.clamped()))
+
+    /** Adjust tab, "All pages": [adjust] becomes the default and every page follows it. */
+    fun adjustAllPages(adjust: Adjust) {
+        options = options.copy(adjust = adjust.clamped())
+        updatePages(pages.clearAdjustments())
+    }
 
     fun forgetRecent(uri: String) = storeRecents(recents.filterNot { it.uri == uri })
 
