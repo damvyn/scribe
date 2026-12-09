@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Pdfenko"
+rootProject.name = "Scribe"
 include(":app")

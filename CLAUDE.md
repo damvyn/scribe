@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-**Pdfenko** (renamed from "PDF Maker" on 2026-12-09; package `com.pdfenko.app`) is an Android app that takes several images (from the camera or the photo gallery) and combines them into a single PDF file.
+**Scribe** (earlier names: "PDF Maker", then "Pdfenko"; renamed to Scribe on 2026-12-09; package `com.damvyn.scribe`) is an Android app that takes several images (from the camera or the photo gallery) and combines them into a single PDF file.
 
 - Kotlin + Jetpack Compose (single-activity). No XML layouts.
 - `minSdk = 33` (Android 13). Don't add compatibility code or permission branches for older API levels.
@@ -12,12 +12,23 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## UI style ("Camera first", chosen 2026-12-09)
 
-- Dark theme by default: background `#121212`, surfaces `#1E1E1E` / `#2A2A2A`, text `#F5F5F5`, secondary text `#A1A1AA`.
+- Dark theme by default (Settings → Appearance also offers System / Light; light colors in `ui/theme/Color.kt`, teal darkened to `#0D9488`; the camera stays black): background `#121212`, surfaces `#1E1E1E` / `#2A2A2A`, text `#F5F5F5`, secondary text `#A1A1AA`.
 - Teal accent `#2DD4BF`, with `#042F2E` for content on the accent. Selected/soft state: `#134E4A` background, `#CCFBF1` text.
 - Camera: black full-screen view with a 3:4 viewfinder, a page-count pill, the last page's thumbnail on the left, the teal shutter in the center, and a Done button on the right.
 - Home: "Recent PDFs" list, with a large round shutter button centered at the bottom and a Gallery button to its left.
-- Flow: Home → Pages (3-column thumbnail grid: page numbers, delete ✕, "Add page" tile, drag to reorder) → Save PDF (file name, page size A4/Letter/Fit to image, color Original / Black & White (requested 2026-12-09), quality Small/Balanced/Best with size estimate, white margins toggle, save location) → Done (Open / Share / Start new PDF).
+- Flow: Home → Pages → Save PDF → Done. No back arrows anywhere: Android's back gesture/button is used (requested 2026-12-09); back handling lives in `ScribeApp`.
+- Pages: 3-column grid with page numbers, remove ✕ (top right) and rotate (bottom right) on each tile, drag to reorder; Camera and Gallery buttons fixed above Create PDF.
+- Save PDF (redesigned 2026-12-09, no title bar): the preview takes most of the screen and shows the pages top to bottom like a document (small gap, edge to edge) at the PDF's own resolution and filter. Pinch/double-tap zoom (`ui/save/Zoom.kt`, unit-tested); zooming re-anchors on the page shown so it never jumps pages. Tap a page to make it active (vivid blue outline); the fixed page counter (top left) and Rotate / Edit edges buttons (middle right) act on the active page only. Settings sit in one-row tabs below: Page (A4 / Letter / Fit to image, Margins), Color (Original / Grayscale / B&W + lighter↔darker slider), Quality, File (name + folder button for another location). Save PDF button shows the size estimate. Keep labels short ("B&W", "Ч/Б", "За фото") so each tab fits one row on a 360 dp screen.
+- Done: Open / Share, Back to edit / Finish. Pages are kept until Finish, so a page can be fixed and the PDF saved again; system back = Back to edit.
 - Rounded corners around 14dp, and pill-shaped buttons.
+- App icon "scan frame" (chosen 2026-12-09): a white page inside teal corner brackets on `#121212` (`drawable/ic_launcher_foreground.xml`, kept inside the 66dp safe zone; `ic_launcher_monochrome.xml` for themed icons; `ic_scan_mark.xml` is the same mark without padding, used in Home's empty state).
+- Settings (gear, top right on Home; `ui/settings/SettingsScreen.kt`, added 2026-12-09): camera (Scribe camera default / Google scanner), appearance, and defaults for new PDFs (page size, margins, color, darkness, quality). Stored as text in SharedPreferences (`settings/AppSettings.kt` + `SettingsStore`, unit-tested). A PDF in progress keeps its own options; Finish/discard resets them to the defaults.
+- Home: long-press a recent PDF for Rename, Remove from list, or Delete (with confirmation).
+
+## Languages
+
+- English (`values/strings.xml`) and Ukrainian (`values-uk/strings.xml`, added 2026-12-09). Every new string needs both; `StringsTranslationTest` fails on a missing translation or mismatched placeholders. Ukrainian plurals need `one`, `few`, `many` and `other`.
+- No user-visible text in Kotlin code: use string resources and `pluralStringResource` for counts. Format file sizes with `android.text.format.Formatter.formatShortFileSize` (localized units).
 
 ## Commands (Windows)
 
@@ -32,26 +43,28 @@ Use the Gradle wrapper via `.\gradlew.bat` (or `./gradlew` from Git Bash):
 - `adb` is not on PATH: use `$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe`. To screenshot the phone, run `adb exec-out screencap -p > file.png`. If the image is black, the phone is locked; ask the user to unlock it.
 - `compileSdk` must be API 37.2 (`release(37) { minorApiLevel = 2 }`): the current Compose libraries won't build against 37.0.
 - Second test phone: Xiaomi Mi 10 (serial `7c5d4731`, Android 13, real Google Play services, 1080×2340). Use it to test Google's scanner path. When two phones are connected, pass `adb -s <serial>`. On Xiaomi, installing over USB needs Developer options → "Install via USB" turned on, plus tapping Install on the phone. Its automated taps (`input tap`) also need "USB debugging (Security settings)", and even with it on, they were still blocked, so ask the user to do the taps on that phone.
-- First test phone: Android 13 (API 33, the minimum), at 720×1600. Its system UI is in Ukrainian, so the photo picker's buttons are not in English.
+- First test phone: serial `R9HRB07AGFT` (LineageOS GSI with microG), Android 13 (API 33, the minimum), at 720×1600. Its system UI is in Ukrainian, so the photo picker's buttons and the app itself are in Ukrainian. In the picker, only the first two rows (6 images) are test images.
 - Testing on the phone with adb: debug builds take about 5 s to start, so wait before tapping. Test images are in `/sdcard/Pictures/PDFMakerTest/` and show first in the picker; the other photos are the user's own, so don't select them. `input draganddrop x1 y1 x2 y2 1500` does a long-press drag, while `input swipe` and `input motionevent` don't trigger a long press.
-- The test phone's camera app (LineageOS Aperture) doesn't draw the Cancel/Confirm buttons on its review screen. This is why the app has its own camera. To list the app's saved camera photos, run `adb shell run-as com.pdfenko.app ls files/pages`.
+- The test phone's camera app (LineageOS Aperture) doesn't draw the Cancel/Confirm buttons on its review screen. This is why the app has its own camera. To list the app's saved camera photos, run `adb shell run-as com.damvyn.scribe ls files/pages`.
 
 ## Android 13+ media and camera
 
 - Gallery: use the system Photo Picker (`ActivityResultContracts.PickMultipleVisualMedia`). It needs **no** runtime permission. Don't request `READ_MEDIA_IMAGES` or `READ_EXTERNAL_STORAGE`.
-- Camera button: opens Google's ML Kit Document Scanner (`ui/scan/DocumentScanner.kt`, chosen by the user 2026-12-09). It finds the page edges, crops and straightens each page, and supports several pages in a row. It runs in Google Play services, so it needs no `CAMERA` permission of our own. Its JPEGs are copied into `files/pages/` (`PageStore.import`).
-- If the scanner can't start, the app falls back to its own CameraX camera (`ui/camera/CameraScreen.kt`). This happens with no Play services, and also with microG, which the user's test phone has. That camera requests `CAMERA` at runtime and binds with the PreviewView viewport, so photos match the viewfinder.
+- Camera button: opens the camera chosen in Settings. Default is Scribe's own camera; the user can switch to Google's ML Kit Document Scanner (`ui/scan/DocumentScanner.kt`), whose layout we can't change. It finds the page edges, crops and straightens each page, and supports several pages in a row. It runs in Google Play services, so it needs no `CAMERA` permission of our own. Its JPEGs are copied into `files/pages/` (`PageStore.import`).
+- If Google's scanner is chosen but can't start, the app falls back to its own CameraX camera (`ui/camera/CameraScreen.kt`). This happens with no Play services, and also with microG, which the user's test phone has. That camera requests `CAMERA` at runtime and binds with the PreviewView viewport, so photos match the viewfinder.
 - Page detection for our own camera uses OpenCV 5.1 (`pages/DocumentDetector.kt`); the user accepted its ~33 MB size. Contour functions such as `approxPolyDP` and `contourArea` are in `org.opencv.geometry.Geometry` in OpenCV 5, not in `Imgproc`. The straightening is done with Android `Matrix.setPolyToPoly` (`PageProcessor`). The pure corner math is in `pages/Quad.kt` and is unit-tested.
 - `abiFilters` keeps only `arm64-v8a` and `armeabi-v7a`. Add `x86_64` to run on the emulator.
 - App state (the page list and background crop jobs) lives in `ui/AppViewModel.kt` with a `SavedStateHandle`. A `Page` keeps `uri` (shown and used), `source` (the original photo) and `corners` (the crop applied, as normalized `Quad` coordinates), so pages can be re-cropped from the original.
+- Gallery photos and our own camera's photos are auto-cropped in the background (`AppViewModel.addAndAutoCrop`, at most two at a time); a photo with no clear page stays as it is. Gallery images are cropped only if every visible edge of the found outline is clearly brighter inside than just outside (`edgeContrasts` / `looksLikePaperEdges` in `pages/Quad.kt`): flat scans and pages filling the frame must not be tilted or cut by a box inside the page.
+- Pages can be rotated (`Page.rotation`, applied after the crop when drawing thumbnails, previews and the PDF).
 - App-owned photos are referenced as `FileProvider` `content://` URIs (`PageStore`) and deleted on discard or on a fresh start.
-- PDFs are saved to `Downloads/Pdfenko` through `MediaStore` (`pdf/PdfExporter.kt`), or to a place the user picks with `CreateDocument`. Don't use raw file paths on shared storage. Saved PDFs are remembered in SharedPreferences (`pdf/RecentStore.kt`) for Home's "Recent PDFs".
-- Black & White (`pdf/BlackWhite.kt`) estimates the paper's brightness on a 500 px copy (dilate + median), then marks a pixel as ink when it is below 70% of the paper (`thresholdAgainstPaper`). Don't use a small-window adaptive threshold: it turns bold text into hollow outlines.
+- PDFs are saved to `Downloads/Scribe` through `MediaStore` (`pdf/PdfExporter.kt`), or to a place the user picks with `CreateDocument`. Don't use raw file paths on shared storage. Saved PDFs are remembered in SharedPreferences (`pdf/RecentStore.kt`) for Home's "Recent PDFs".
+- Black & White (`pdf/BlackWhite.kt`) estimates the paper's brightness on a 500 px copy (dilate + median), then marks a pixel as ink when it is below a share of the paper (`thresholdAgainstPaper`): 70% by default, raised per page by `autoInkRatio` (Otsu, capped at 0.88) when the ink is faint, and moved by the darkness slider. Grayscale (`grayAgainstPaper`) uses the same paper estimate. Don't use a small-window adaptive threshold: it turns bold text into hollow outlines.
 - Decode images downsampled and rotate them by their EXIF orientation before drawing them onto PDF pages, so large camera photos don't cause out-of-memory errors.
 
 ## GitHub and CI
 
-- Repo: `damvyn/pdfenko` (private), branch `main`. Workflows: `.github/workflows/ci.yml` (unit tests + lint), `security.yml` (gitleaks, mobsfscan, lint security rules from `app/lint.xml`, dependency graph for Dependabot), `release.yml` (signed APK on `v*` tags or manual run, published as a GitHub Release).
+- Repo: `damvyn/scribe` (private), branch `main`. Workflows: `.github/workflows/ci.yml` (unit tests + lint), `security.yml` (gitleaks, mobsfscan, lint security rules from `app/lint.xml`, dependency graph for Dependabot), `release.yml` (signed APK on `v*` tags or manual run, published as a GitHub Release).
 - Release signing reads `RELEASE_KEYSTORE_FILE`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` from the environment (`app/build.gradle.kts`); without them, the release APK is unsigned. The keystore lives outside the repo, in the user's `Keys\pdf-maker` folder, and is stored as GitHub secrets. Never commit `*.jks` files.
 - `VERSION_NAME` and `VERSION_CODE` environment variables override the version (CI sets them from the tag).
 - `android:allowBackup="false"`, so scanned documents are not copied into cloud backups.
