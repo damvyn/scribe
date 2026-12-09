@@ -345,6 +345,9 @@ private fun DocumentPreview(
 
 private val PAGE_GAP = 6.dp
 
+/** Vivid blue: the teal accent was too pale to see against white paper. */
+private val ActiveOutline = Color(0xFF2979FF)
+
 /** Dark and slightly see-through, so it reads on white paper without hiding it. */
 private val OverlayColor = Color(0xCC1E1E1E)
 
@@ -401,7 +404,7 @@ private fun PageSheet(page: Page, index: Int, count: Int, options: PdfOptions, c
                 )
             }
         }
-        if (active) Box(Modifier.fillMaxSize().border(3.dp, MaterialTheme.colorScheme.primary))
+        if (active) Box(Modifier.fillMaxSize().border(5.dp, ActiveOutline))
         if (loading) CircularProgressIndicator(Modifier.size(28.dp))
     }
 }
