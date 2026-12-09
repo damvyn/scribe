@@ -53,7 +53,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
       - name: Lint release build
         # app/lint.xml turns security issues into errors, so they fail this job.
         run: ./gradlew lintRelease --stacktrace
@@ -76,4 +76,4 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
-      - uses: gradle/actions/dependency-submission@v4
+      - uses: gradle/actions/dependency-submission@v6
