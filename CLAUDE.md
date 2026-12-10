@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 - Kotlin + Jetpack Compose (single-activity). No XML layouts.
 - `minSdk = 33` (Android 13). Don't add compatibility code or permission branches for older API levels.
-- PDFs are written by the app's own small PDF writer (`pdf/PdfWriter.kt`, one full-page image per page: JPEG for Original, 1-bit Flate for Black & White). There is no PDF library dependency. Layout math (`placeImage`, `maxImageSide`) is in `pdf/PdfOptions.kt`. Both are unit-tested.
+- PDFs are written by the app's own small PDF writer (`pdf/PdfWriter.kt`, one full-page image per page: JPEG for Original, 1-bit Flate for Black & White, plus an optional invisible text layer from `pdf/PdfText.kt`). There is no PDF library dependency. Layout math (`placeImage`, `maxImageSide`) is in `pdf/PdfOptions.kt`. Both are unit-tested.
 
 ## UI style ("Camera first", chosen 2026-12-09)
 
@@ -24,6 +24,16 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - App icon "scan frame" (chosen 2026-12-09): a white page inside teal corner brackets on `#121212` (`drawable/ic_launcher_foreground.xml`, kept inside the 66dp safe zone; `ic_launcher_monochrome.xml` for themed icons; `ic_scan_mark.xml` is the same mark without padding, used in Home's empty state).
 - Settings (gear, top right on Home; `ui/settings/SettingsScreen.kt`, added 2026-12-09): camera (Scribe camera default / Google scanner), appearance, and defaults for new PDFs (page size, margins, color, darkness, quality). Stored as text in SharedPreferences (`settings/AppSettings.kt` + `SettingsStore`, unit-tested). A PDF in progress keeps its own options; Finish/discard resets them to the defaults.
 - Home: long-press a recent PDF for Rename, Remove from list, or Delete (with confirmation).
+- Help (? left of the gear on Home; `ui/help/HelpScreen.kt`, added 2026-12-10): how to use, app and Android version, permissions and why, installed text recognition languages, the issues link (`ISSUES_URL`), open-source credits.
+
+## Text recognition (added 2026-12-10)
+
+- Tesseract 5 via `cz.adaptech.tesseract4android` (JitPack, limited to that group in `settings.gradle.kts`). Google ML Kit text recognition was rejected: it has no Cyrillic.
+- Packs: `tessdata_fast` 4.1.0. English, Ukrainian, German and Polish are bundled in `assets/tessdata` (14 MB) and copied to `files/ocr/tessdata` on first use (`OcrEngine.installBundled`). Every offered pack is pinned in `ocr/OcrLanguages.kt` (`PACKS`: code, phone language, size, git blob SHA-1); a unit test checks the bundled files against their pins.
+- Downloads (`ocr/PackDownloader.kt`, the only network code): HTTPS from the pinned tag, written as `.part`, used only if size and hash match. Only while Settings → "Allow language downloads" is on (off by default; turning it off cancels downloads). Android can't switch the INTERNET permission at runtime, so this switch is the "internet on demand".
+- "Recognize text" (`PdfOptions.searchable`, off by default; Save to tab and Settings). Languages: `AppSettings.ocrLanguages`, empty = the phone's installed languages + English.
+- `AppViewModel` recognises each ready page in the background (not while it is being cropped), at most two at a time, cached by page uri + rotation + languages (`textJobs`); Save awaits each page's text in turn. Input: `PdfExporter.ocrImage` (paper-normalised grayscale, 3000 px long side). About 4–5 s per page with ukr+eng on the first phone.
+- Text layer: word boxes as fractions of the image (`OcrPage`), drawn with render mode 3 in a glyph-less Type0 font (Identity-H, UTF-16 codes, ToUnicode identity map). Check with `pdftotext -enc UTF-8` (its default encoding drops Cyrillic).
 
 ## Languages
 
@@ -44,6 +54,7 @@ Use the Gradle wrapper via `.\gradlew.bat` (or `./gradlew` from Git Bash):
 - `compileSdk` must be API 37.2 (`release(37) { minorApiLevel = 2 }`): the current Compose libraries won't build against 37.0.
 - Second test phone: Xiaomi Mi 10 (serial `7c5d4731`, Android 13, real Google Play services, 1080×2340). Use it to test Google's scanner path. When two phones are connected, pass `adb -s <serial>`. On Xiaomi, installing over USB needs Developer options → "Install via USB" turned on, plus tapping Install on the phone. Its automated taps (`input tap`) also need "USB debugging (Security settings)", and even with it on, they were still blocked, so ask the user to do the taps on that phone.
 - First test phone: serial `R9HRB07AGFT` (LineageOS GSI with microG), Android 13 (API 33, the minimum), at 720×1600. Its system UI is in Ukrainian, so the photo picker's buttons and the app itself are in Ukrainian. In the picker, only the first two rows (6 images) are test images.
+- README screenshots (`docs/screenshots/`, 360×800 JPEG) are taken in English: `adb shell cmd locale set-app-locales com.damvyn.scribe --locales en-US`, and reset afterwards with `--locales ""`.
 - Testing on the phone with adb: debug builds take about 5 s to start, so wait before tapping. Test images are in `/sdcard/Pictures/PDFMakerTest/` and show first in the picker; the other photos are the user's own, so don't select them. `input draganddrop x1 y1 x2 y2 1500` does a long-press drag, while `input swipe` and `input motionevent` don't trigger a long press.
 - The test phone's camera app (LineageOS Aperture) doesn't draw the Cancel/Confirm buttons on its review screen. This is why the app has its own camera. To list the app's saved camera photos, run `adb shell run-as com.damvyn.scribe ls files/pages`.
 
@@ -73,5 +84,5 @@ Use the Gradle wrapper via `.\gradlew.bat` (or `./gradlew` from Git Bash):
 ## Working conventions
 
 - Before any non-trivial change, propose a short plan and wait for approval.
-- Don't add manifest permissions or third-party dependencies without asking first.
+- Don't add manifest permissions or third-party dependencies without asking first. Permissions today: CAMERA, and INTERNET (language downloads only; keep it that way).
 - Add or update unit tests along with code changes.

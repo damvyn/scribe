@@ -8,22 +8,40 @@ An Android app that turns photos of documents (from the camera or the photo gall
 
 [⏬ Download the latest APK from here](https://github.com/damvyn/scribe/releases/latest)
 
+<p>
+  <img src="docs/screenshots/home.jpg" width="200" alt="Home: recent PDFs, camera and gallery buttons">
+  <img src="docs/screenshots/editor-page.jpg" width="200" alt="Editor: preview and the Page tab">
+  <img src="docs/screenshots/editor-file.jpg" width="200" alt="Editor: the Save to tab with Recognize text">
+  <img src="docs/screenshots/settings.jpg" width="200" alt="Settings: text recognition languages">
+</p>
+
+## How to use
+
+1. **Add pages.** On Home, tap the big round button to photograph pages, or the Gallery button to pick photos. Scribe finds each page's edges, crops and straightens it.
+2. **Check the pages.** The editor shows the PDF as it will look. Tap a page to select it (blue outline); the buttons on the right rotate it, adjust its edges, retake it (new photo or from the gallery) or delete it (with Undo). Pinch or double-tap to zoom.
+3. **Arrange them** in the **Page** tab: tap a thumbnail to jump to it, hold and drag to change the order, and use Camera / Gallery to add more pages.
+4. **Choose the look** in **Page setup** (margins, A4 / Letter / Fit to image, Original / Grayscale / B&W) and **Adjust** (Enhance, brightness, contrast, sharpness, for this page or all pages).
+5. **Save** in the **Save to** tab: name the file, turn on **Recognize text** for a searchable PDF, pick the quality, and tap **Save** (top right). PDFs go to `Downloads/Scribe`; the folder button saves somewhere else. Then open or share it, or go back to fix a page and save again.
+
+Long-press a PDF on Home to rename, delete or remove it from the list. The **?** button opens Help: version, permissions and why, installed languages, and where to report a problem.
+
+<p>
+  <img src="docs/screenshots/editor-setup.jpg" width="200" alt="Page setup tab">
+  <img src="docs/screenshots/editor-adjust.jpg" width="200" alt="Adjust tab">
+  <img src="docs/screenshots/help.jpg" width="200" alt="Help screen">
+</p>
+
 ## Features
 
 - **Scan with the camera.** Scribe's own camera finds, crops and straightens each page with OpenCV. On phones with Google Play services you can switch to Google's document scanner in Settings.
 - **Pick from the gallery** with the system photo picker (no storage permission needed). Photos of paper on a background are cropped to the page automatically; flat scans are left as they are.
-- **Pages screen.** Reorder pages by long-press and drag, rotate or delete them, tap a page to adjust its corners, and add more with the Camera and Gallery buttons at the bottom.
-- **Save screen.**
-  - A full preview of every page as it will look in the PDF, with pinch and double-tap zoom. Tap a page to rotate it or edit its edges.
-  - Page size: A4, Letter or Fit to image, with or without white margins.
-  - Color: Original, Grayscale or scanner-style Black & White, with a lighter ↔ darker slider.
-  - Enhance (on by default): white paper, no shadows and sharper text, with colours kept.
-  - Quality: Small, Balanced or Best, with a size estimate.
-  - File name and save location.
-- **Saving.** PDFs go to `Downloads/Scribe`, or anywhere you choose. You can open or share them afterwards, or go back, fix a page and save again. Home lists your recent PDFs; long-press one to rename, delete, or remove it from the list.
-- **Settings** (gear on Home): which camera to use, light / dark / system theme, and the default page, color and quality options for new PDFs.
-
-- **Languages:** English and Ukrainian (follows the phone's language).
+- **One editor screen**: a full preview at the PDF's own resolution, with Rotate, Edit edges, Retake and Delete for the selected page, and four tabs: Page, Page setup, Adjust and Save to.
+- **Searchable PDFs (text recognition).** Tesseract 5 reads the text on the phone, in the background while you edit, and Scribe adds it as an invisible layer: you can search and copy text in any PDF viewer, and the pages look exactly the same. English, Ukrainian, German and Polish are built in; 24 more languages can be downloaded in Settings. Off by default.
+- **Offline by default.** The internet permission is used only to download languages, and only while **Allow language downloads** is on in Settings (off by default). Photos and PDFs never leave the phone. Downloaded languages are checked against a pinned size and hash before use.
+- **Saving.** PDFs go to `Downloads/Scribe`, or anywhere you choose. Home lists your recent PDFs.
+- **Settings** (gear on Home): which camera to use, light / dark / system theme, defaults for new PDFs, and text recognition languages.
+- **Help** (? on Home): how to use, version, permissions, languages, and where to [report a problem](https://github.com/damvyn/scribe/issues).
+- **App languages:** English and Ukrainian (follows the phone's language).
 
 Requires **Android 13 (API 33)** or newer.
 
@@ -36,7 +54,8 @@ Download `scribe-<version>.apk` from [Releases](https://github.com/damvyn/scribe
 - Kotlin and Jetpack Compose, single activity, "Camera first" design with light and dark themes.
 - CameraX for the built-in camera, and the ML Kit Document Scanner.
 - OpenCV 5.1 for page detection and black & white conversion.
-- An app-owned minimal PDF writer: JPEG pages for color, 1-bit pages for black & white. There is no PDF library.
+- Tesseract 5 ([Tesseract4Android](https://github.com/adaptech-cz/Tesseract4Android)) with [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) language packs for text recognition.
+- An app-owned minimal PDF writer: JPEG pages for color, 1-bit pages for black & white, and an invisible text layer for searchable PDFs. There is no PDF library.
 
 See [CLAUDE.md](CLAUDE.md) for architecture notes and conventions.
 
