@@ -42,6 +42,8 @@
     <string name="gallery">Галерея</string>
     <string name="photo_not_saved">Фото не збережено. Спробуйте ще раз.</string>
     <string name="camera_unavailable">Не вдалося відкрити камеру. Спробуйте ще раз.</string>
+    <string name="flashlight_on">Увімкнути ліхтарик</string>
+    <string name="flashlight_off">Вимкнути ліхтарик</string>
     <string name="close_camera">Закрити камеру</string>
     <string name="shutter">Зробити фото</string>
     <string name="done">Готово</string>

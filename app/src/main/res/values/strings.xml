@@ -34,6 +34,8 @@
     <string name="gallery">Gallery</string>
     <string name="photo_not_saved">Photo not saved. Try again.</string>
     <string name="camera_unavailable">The camera could not be opened. Try again.</string>
+    <string name="flashlight_on">Turn on flashlight</string>
+    <string name="flashlight_off">Turn off flashlight</string>
     <string name="close_camera">Close camera</string>
     <string name="shutter">Take photo</string>
     <string name="done">Done</string>

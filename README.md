@@ -33,13 +33,13 @@ You can also select images in your gallery or file manager and tap **Share → S
 
 ## Features
 
-- **Scan with the camera.** Scribe's own camera finds, crops and straightens each page with OpenCV. On phones with Google Play services you can switch to Google's document scanner in Settings.
+- **Scan with the camera.** Scribe's own camera finds, crops and straightens each page with OpenCV, and has a flashlight button for dim rooms. On phones with Google Play services you can switch to Google's document scanner in Settings.
 - **Pick from the gallery** with the system photo picker (no storage permission needed). Photos of paper on a background are cropped to the page automatically; flat scans are left as they are.
 - **One editor screen**: a full preview at the PDF's own resolution, with Rotate, Edit edges, Retake and Delete for the selected page, and four tabs: Page, Page setup, Adjust and Save to.
 - **Searchable PDFs (text recognition).** Tesseract 5 reads the text on the phone, in the background while you edit, and Scribe adds it as an invisible layer: you can search and copy text in any PDF viewer, and the pages look exactly the same. English, Ukrainian, German and Polish are built in; 24 more languages can be downloaded in Settings. Off by default.
 - **Offline by default.** The internet permission is used only to download languages, and only while **Allow language downloads** is on in Settings (off by default). Photos and PDFs never leave the phone. Downloaded languages are checked against a pinned size and hash before use.
 - **Saving.** PDFs go to `Downloads/Scribe`, or anywhere you choose. Home lists your recent PDFs.
-- **Settings** (gear on Home): which camera to use, light / dark / system theme, defaults for new PDFs, and text recognition languages.
+- **Settings** (gear on Home): light / dark / system theme, which camera to use, defaults for new PDFs, and text recognition languages.
 - **Help** (? on Home): how to use, version, permissions, languages, and where to [report a problem](https://github.com/damvyn/scribe/issues).
 - **App languages:** English and Ukrainian (follows the phone's language).
 

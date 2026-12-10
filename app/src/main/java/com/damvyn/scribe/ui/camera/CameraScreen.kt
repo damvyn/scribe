@@ -13,7 +13,10 @@ import android.widget.Toast
 import androidx.core.content.edit
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraControl
+import androidx.camera.core.TorchState
+import androidx.lifecycle.Observer
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.FocusMeteringAction
 import androidx.camera.core.ImageCapture
@@ -179,7 +182,8 @@ private fun Viewfinder(
             .setJpegQuality(95)
             .build()
     }
-    var cameraControl by remember { mutableStateOf<CameraControl?>(null) }
+    var camera by remember { mutableStateOf<Camera?>(null) }
+    val cameraControl: CameraControl? = camera?.cameraControl
 
     // Start the camera while this screen is shown; release it when leaving.
     DisposableEffect(lifecycleOwner) {
@@ -195,14 +199,23 @@ private fun Viewfinder(
                 previewView.viewPort?.let(group::setViewPort)
                 try {
                     provider?.unbindAll()
-                    cameraControl = provider?.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, group.build())
-                        ?.cameraControl
+                    camera = provider?.bindToLifecycle(lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, group.build())
                 } catch (e: Exception) {
                     Toast.makeText(context, R.string.camera_unavailable, Toast.LENGTH_LONG).show()
                 }
             }
         }, ContextCompat.getMainExecutor(context))
         onDispose { provider?.unbindAll() }
+    }
+
+    // Flashlight: the button shows the camera's real torch state. Off each time the camera opens;
+    // Android switches it off whenever the camera closes (Done, Close, the app in the background).
+    var torchOn by remember { mutableStateOf(false) }
+    DisposableEffect(camera) {
+        val state = camera?.cameraInfo?.torchState
+        val observer = Observer<Int> { torchOn = it == TorchState.ON }
+        state?.observe(lifecycleOwner, observer)
+        onDispose { state?.removeObserver(observer) }
     }
 
     // Keep photos upright when the phone is turned sideways (the screen itself doesn't rotate).
@@ -262,6 +275,13 @@ private fun Viewfinder(
                 modifier = Modifier.fillMaxSize(),
             )
             Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = flash.value)))
+            if (camera?.cameraInfo?.hasFlashUnit() == true) {
+                TorchButton(
+                    on = torchOn,
+                    onClick = { cameraControl?.enableTorch(!torchOn) },
+                    modifier = Modifier.align(Alignment.TopEnd),
+                )
+            }
             if (pageCount > 0) {
                 Surface(
                     shape = CircleShape,
@@ -329,6 +349,26 @@ private fun Shutter(onClick: () -> Unit) {
                     Icon(painterResource(R.drawable.ic_camera), stringResource(R.string.shutter), Modifier.size(30.dp))
                 }
             }
+        }
+    }
+}
+
+/** Flashlight on/off, top right (Close is top left). Teal while the light is on. */
+@Composable
+private fun TorchButton(on: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = if (on) MaterialTheme.colorScheme.primary else Color.Black.copy(alpha = 0.6f),
+        contentColor = if (on) MaterialTheme.colorScheme.onPrimary else Color.White,
+        modifier = modifier.statusBarsPadding().padding(8.dp).size(44.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                painterResource(if (on) R.drawable.ic_flash_on else R.drawable.ic_flash_off),
+                stringResource(if (on) R.string.flashlight_off else R.string.flashlight_on),
+                Modifier.size(24.dp),
+            )
         }
     }
 }
