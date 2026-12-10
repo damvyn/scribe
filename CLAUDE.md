@@ -27,6 +27,13 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 - Drafts (added 2026-12-10): each PDF in progress is a folder `files/drafts/<id>/` with its photos and `draft.txt` (`pages/Draft.kt`, `DraftStore`, unit-tested): pages, options, file name, name. Every change is written at once, so it survives closing the app. Back from the editor goes Home without asking; the draft shows as a folder (empty drafts are removed). Gallery photos are copied into the folder (the picker's grant is temporary). Its name is the PDF's default file name.
 - Help (? left of the gear on Home; `ui/help/HelpScreen.kt`, added 2026-12-10): how to use, app and Android version, permissions and why, installed text recognition languages, the issues link (`ISSUES_URL`), open-source credits.
 
+## Sharing to Scribe (added 2026-12-11)
+
+- Scribe is in the share list for images (`SEND`/`SEND_MULTIPLE` `image/*`) and for several files of mixed types (`SEND_MULTIPLE` `*/*`); not for a single PDF, text or link. No permission: the sharing app grants access to those files.
+- `MainActivity` is `singleTask`, so a share reaches the open Scribe (`onNewIntent`) instead of starting a second one in the sharing app's task. `handleShare` splits the files with `pages/Shared.kt` (`splitShared`, unit-tested; SVG and unknown types in a `*/*` share are not images), then `AppViewModel.addShared` copies the images into a new folder and opens the editor; the open PDF stays as a folder. A share during Save waits until it ends.
+- Skipped files: `ShareNoticeCard`, a dark card (same colours in both themes) in the middle of the screen; a tap closes it.
+- To test with adb: open the Files app at the test folder (`am start -a android.intent.action.VIEW -t vnd.android.document/directory -d "content://com.android.externalstorage.documents/document/primary%3APictures%2FScribeTest"`), select files and tap Share → Scribe.
+
 ## Text recognition (added 2026-12-10)
 
 - Tesseract 5 via `cz.adaptech.tesseract4android` (JitPack, limited to that group in `settings.gradle.kts`). Google ML Kit text recognition was rejected: it has no Cyrillic.
@@ -56,7 +63,7 @@ Use the Gradle wrapper via `.\gradlew.bat` (or `./gradlew` from Git Bash):
 - Second test phone: Xiaomi Mi 10 (serial `7c5d4731`, Android 13, real Google Play services, 1080×2340). Use it to test Google's scanner path. When two phones are connected, pass `adb -s <serial>`. On Xiaomi, installing over USB needs Developer options → "Install via USB" turned on, plus tapping Install on the phone. Its automated taps (`input tap`) also need "USB debugging (Security settings)", and even with it on, they were still blocked, so ask the user to do the taps on that phone.
 - First test phone: serial `R9HRB07AGFT` (LineageOS GSI with microG), Android 13 (API 33), at 720×1600. Its system UI is in Ukrainian, so the photo picker's buttons and the app itself are in Ukrainian. In the picker, only the first two rows (6 images) are test images.
 - README screenshots (`docs/screenshots/`, 360×800 JPEG) are taken in English: `adb shell cmd locale set-app-locales com.damvyn.scribe --locales en-US`, and reset afterwards with `--locales ""`.
-- Testing on the phone with adb: debug builds take about 5 s to start, so wait before tapping. Test images are in `/sdcard/Pictures/PDFMakerTest/` and show first in the picker; the other photos are the user's own, so don't select them. `input draganddrop x1 y1 x2 y2 1500` does a long-press drag, while `input swipe` and `input motionevent` don't trigger a long press.
+- Testing on the phone with adb: debug builds take about 5 s to start, so wait before tapping. Test images are in `/sdcard/Pictures/ScribeTest/ (num_1–num_6.jpg)` and show first in the picker; the other photos are the user's own, so don't select them. `input draganddrop x1 y1 x2 y2 1500` does a long-press drag, while `input swipe` and `input motionevent` don't trigger a long press.
 - The test phone's camera app (LineageOS Aperture) doesn't draw the Cancel/Confirm buttons on its review screen. This is why the app has its own camera. To list the app's saved camera photos, run `adb shell run-as com.damvyn.scribe ls files/pages`.
 
 ## Media and camera

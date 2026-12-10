@@ -84,6 +84,17 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
     // Retake: the page whose photo the next camera shot, scan or gallery pick replaces (-1: none).
     var retakeId by rememberSaveable { mutableLongStateOf(-1L) }
 
+    // Shared images were added (MainActivity): show them in the editor.
+    if (vm.editorRequested) {
+        LaunchedEffect(Unit) {
+            retakeId = -1L
+            previewPage = 0
+            screen = Screen.Save
+            vm.editorShown()
+        }
+    }
+    vm.shareNotice?.let { ShareNoticeCard(it, onClose = vm::shareNoticeShown) }
+
     vm.message?.let { msg ->
         LaunchedEffect(msg) {
             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()

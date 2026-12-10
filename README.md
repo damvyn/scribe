@@ -23,7 +23,7 @@ An Android app that turns photos of documents (from the camera or the photo gall
 4. **Choose the look** in **Page setup** (margins, A4 / Letter / Fit to image, Original / Grayscale / B&W) and **Adjust** (Enhance, brightness, contrast, sharpness, for this page or all pages).
 5. **Save** in the **Save to** tab: name the file, turn on **Recognize text** for a searchable PDF, pick the quality, and tap **Save** (top right). PDFs go to `Downloads/Scribe`; the folder button saves somewhere else. Then open or share it, or go back to fix a page and save again.
 
-Pages you haven't made into a PDF yet stay on Home as a folder under **In progress**, even after closing the app; tap it to carry on. Long-press a PDF to rename, delete or remove it from the list, or a folder to rename or delete it. The **?** button opens Help: version, permissions and why, installed languages, and where to report a problem.
+You can also select images in your gallery or file manager and tap **Share → Scribe**: they open as a new PDF (other files are skipped, with a note). Pages you haven't made into a PDF yet stay on Home as a folder under **In progress**, even after closing the app; tap it to carry on. Long-press a PDF to rename, delete or remove it from the list, or a folder to rename or delete it. The **?** button opens Help: version, permissions and why, installed languages, and where to report a problem.
 
 <p>
   <img src="docs/screenshots/editor-setup.jpg" width="200" alt="Page setup tab">

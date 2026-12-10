@@ -18,6 +18,7 @@ import com.damvyn.scribe.R
 import com.damvyn.scribe.pages.Draft
 import com.damvyn.scribe.pages.DraftStore
 import com.damvyn.scribe.pages.PageList
+import com.damvyn.scribe.pages.SharedItems
 import com.damvyn.scribe.pages.PageProcessor
 import com.damvyn.scribe.pages.PageStore
 import com.damvyn.scribe.pages.Quad
@@ -383,6 +384,42 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         message = null
     }
 
+    /** Shared files that weren't images: shown in the middle of the screen until tapped. */
+    var shareNotice by mutableStateOf<ShareNotice?>(null)
+        private set
+
+    fun shareNoticeShown() {
+        shareNotice = null
+    }
+
+    /** Set when shared images were added: the editor should open. */
+    var editorRequested by mutableStateOf(false)
+        private set
+
+    fun editorShown() {
+        editorRequested = false
+    }
+
+    /** A share that came while a PDF was being saved: added once the save ends. */
+    private var pendingShare: SharedItems<Uri>? = null
+
+    /**
+     * Images shared from another app (gallery, file manager): copies go into a new folder, which
+     * opens in the editor. The PDF that was open stays as a folder on Home.
+     */
+    fun addShared(shared: SharedItems<Uri>) {
+        if (export is ExportState.Working) {
+            pendingShare = shared
+            return
+        }
+        if (shared.skipped > 0) shareNotice = ShareNotice(skipped = shared.skipped, added = shared.images.size)
+        if (shared.images.isEmpty()) return
+        export = ExportState.Idle
+        closeDraft()
+        addGalleryImages(shared.images.map(Uri::toString))
+        editorRequested = true
+    }
+
     /**
      * Images from the gallery: add them now, and crop each to its page in the background, but only
      * when it is clearly a photo of paper on a background. Flat scans and screenshots stay as
@@ -536,6 +573,11 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
                 export = ExportState.Idle
                 message = R.string.save_failed
             }
+            pendingShare?.let {
+                pendingShare = null
+                if (export is ExportState.Done) message = R.string.pdf_saved
+                addShared(it)
+            }
         }
     }
 
@@ -652,6 +694,9 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         const val KEY_DRAFT = "draft"
     }
 }
+
+/** [skipped] shared files weren't images; [added] images were added. */
+data class ShareNotice(val skipped: Int, val added: Int)
 
 sealed interface ExportState {
     data object Idle : ExportState
