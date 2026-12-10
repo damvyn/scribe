@@ -11,15 +11,13 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyGridState
-import androidx.compose.foundation.lazy.grid.LazyHorizontalGrid
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -49,8 +47,10 @@ import com.damvyn.scribe.ui.pages.rememberGridReorderState
 import com.damvyn.scribe.ui.pages.reorderableItem
 
 /**
- * The Page tab: Camera and Gallery tiles that add pages, then every page as a small thumbnail in
- * one row: tap to show it in the preview (it becomes the active page), hold and drag to reorder.
+ * The Page tab: Camera and Gallery tiles that add pages, then every page as a small thumbnail, five
+ * in a row, left to right and top to bottom; the grid scrolls up and down, and the next row peeks in
+ * from the bottom. Tap a page to show it in the preview (it becomes the active page), hold and drag
+ * to reorder.
  */
 @Composable
 internal fun PageStrip(
@@ -66,12 +66,13 @@ internal fun PageStrip(
     val haptics = LocalHapticFeedback.current
     // Grid indexes count the two add tiles first; the page list doesn't.
     val reorder = rememberGridReorderState(state, pages.size, STRIP_ADD_TILES) { from, to -> onMove(from - STRIP_ADD_TILES, to - STRIP_ADD_TILES) }
-    LazyHorizontalGrid(
-        rows = GridCells.Fixed(1),
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(STRIP_COLUMNS),
         state = state,
-        contentPadding = PaddingValues(vertical = 4.dp),
+        contentPadding = PaddingValues(top = 2.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier.fillMaxWidth().height(STRIP_HEIGHT),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxSize(),
     ) {
         item(key = "camera") { AddTile(R.drawable.ic_camera, R.string.camera, onCamera) }
         item(key = "gallery") { AddTile(R.drawable.ic_gallery, R.string.gallery, onGallery) }
@@ -108,14 +109,14 @@ internal fun PageStrip(
 /** Camera and Gallery come before the pages. */
 internal const val STRIP_ADD_TILES = 2
 
-private val STRIP_HEIGHT = 96.dp
+private const val STRIP_COLUMNS = 5
 
 @Composable
 private fun StripTile(page: Page, number: Int, active: Boolean, busy: Boolean, onClick: () -> Unit, modifier: Modifier) {
     val shape = MaterialTheme.shapes.small
     Box(
         modifier
-            .fillMaxHeight()
+            .fillMaxWidth()
             .aspectRatio(3f / 4f)
             .clip(shape)
             .then(if (active) Modifier.border(3.dp, ActiveOutline, shape) else Modifier)
@@ -143,7 +144,7 @@ private fun AddTile(icon: Int, label: Int, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(
         Modifier
-            .fillMaxHeight()
+            .fillMaxWidth()
             .aspectRatio(3f / 4f)
             .clip(MaterialTheme.shapes.small)
             .border(1.dp, colors.outline, MaterialTheme.shapes.small)

@@ -4,7 +4,7 @@ import android.net.Uri
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
-import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -53,6 +53,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
@@ -65,7 +67,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SecondaryScrollableTabRow
+import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Tab
@@ -115,7 +117,7 @@ import java.time.LocalDate
 import kotlin.math.roundToInt
 
 private enum class SaveTab(val label: Int) {
-    Page(R.string.tab_page), Size(R.string.tab_size), Color(R.string.color), Adjust(R.string.tab_adjust), Quality(R.string.quality), SaveTo(R.string.tab_save),
+    Page(R.string.tab_page), Setup(R.string.tab_page_setup), Adjust(R.string.tab_adjust), File(R.string.tab_save),
 }
 
 /**
@@ -175,7 +177,7 @@ fun SaveScreen(
         val item = currentPage + STRIP_ADD_TILES
         val info = stripState.layoutInfo
         val shown = info.visibleItemsInfo.any {
-            it.index == item && it.offset.x >= 0 && it.offset.x + it.size.width <= info.viewportEndOffset
+            it.index == item && it.offset.y >= 0 && it.offset.y + it.size.height <= info.viewportEndOffset
         }
         if (!shown) stripState.animateScrollToItem(item)
     }
@@ -226,6 +228,8 @@ fun SaveScreen(
                     onClick = { onSave(options, pdfName, null) },
                     enabled = working == null && pages.isNotEmpty(),
                     shape = CircleShape,
+                    // A dark edge keeps the button apart from the white page under it, in both themes.
+                    border = BorderStroke(2.dp, OverlayColor),
                     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                     modifier = Modifier.align(Alignment.TopEnd).padding(10.dp),
                 ) {
@@ -234,12 +238,10 @@ fun SaveScreen(
                     Text(stringResource(R.string.save), style = MaterialTheme.typography.titleSmall, maxLines = 1)
                 }
             }
-            // More tabs than fit a narrow screen: the row scrolls sideways.
-            SecondaryScrollableTabRow(
+            // Four tabs of equal width: they fit a 360 dp screen and never move.
+            SecondaryTabRow(
                 selectedTabIndex = tab.ordinal,
                 containerColor = MaterialTheme.colorScheme.background,
-                edgePadding = 0.dp,
-                minTabWidth = 72.dp,
                 modifier = Modifier.padding(top = 6.dp),
             ) {
                 SaveTab.entries.forEach { t ->
@@ -253,14 +255,15 @@ fun SaveScreen(
                             stringResource(t.label),
                             style = MaterialTheme.typography.labelLarge,
                             maxLines = 1,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 14.dp),
+                            modifier = Modifier.padding(horizontal = 2.dp, vertical = 14.dp),
                         )
                     }
                 }
             }
-            // Each tab is one compact row (Color adds the slider when it applies); the preview gets the rest.
-            // Adjust has more: it scrolls inside a fixed height instead of taking the preview's space.
-            Box(Modifier.fillMaxWidth().animateContentSize().padding(horizontal = 16.dp, vertical = 10.dp)) {
+            // Every tab gets the same fixed height, so switching tabs or options never resizes the
+            // preview or the tabs; a tab with more than fits scrolls inside it.
+            // No bottom padding: the last visible row is cut by the edge, a hint that the tab scrolls.
+            Box(Modifier.fillMaxWidth().height(TAB_PANEL_HEIGHT).padding(start = 16.dp, end = 16.dp, top = 10.dp)) {
                 when (tab) {
                     // Every page as a thumbnail, after the Camera and Gallery tiles that add pages.
                     SaveTab.Page -> PageStrip(
@@ -273,11 +276,11 @@ fun SaveScreen(
                         onCamera = onCamera,
                         onGallery = onGallery,
                     )
-                    SaveTab.Size -> Column {
+                    SaveTab.Setup -> TabColumn {
+                        SwitchRow(R.string.margins, options.margins, { m -> set { copy(margins = m) } })
+                        PanelLabel(R.string.tab_size)
                         PageSizeChoice(options.pageSize) { s -> set { copy(pageSize = s) } }
-                        SwitchRow(R.string.margins, options.margins, { m -> set { copy(margins = m) } }, modifier = Modifier.padding(top = 4.dp))
-                    }
-                    SaveTab.Color -> Column {
+                        PanelLabel(R.string.color)
                         ColorChoice(options.color) { m -> set { copy(color = m) } }
                         if (options.color != ColorMode.Original) {
                             DarknessSlider(options.darkness) { set { copy(darkness = it) } }
@@ -293,8 +296,7 @@ fun SaveScreen(
                             onAdjustAll = onAdjustAll,
                         )
                     }
-                    SaveTab.Quality -> QualityChoice(options.quality) { q -> set { copy(quality = q) } }
-                    SaveTab.SaveTo -> Column {
+                    SaveTab.File -> TabColumn {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(
                                 value = name,
@@ -315,8 +317,10 @@ fun SaveScreen(
                             stringResource(R.string.approximate_size, size),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp, start = 4.dp),
+                            modifier = Modifier.padding(start = 4.dp),
                         )
+                        PanelLabel(R.string.quality)
+                        QualityChoice(options.quality) { q -> set { copy(quality = q) } }
                     }
                 }
             }
@@ -537,6 +541,33 @@ private fun PageSheet(page: Page, index: Int, count: Int, options: PdfOptions, c
         }
         if (loading) CircularProgressIndicator(Modifier.size(28.dp))
     }
+}
+
+/**
+ * Fixed height of the area under the tabs, the same for every tab. Small on purpose: in Adjust the
+ * Brightness row is cut in half by the bottom edge, a hint to scroll up for more.
+ */
+private val TAB_PANEL_HEIGHT = 198.dp
+
+/** A tab's settings, one under the other; scrolls if they don't fit [TAB_PANEL_HEIGHT]. */
+@Composable
+private fun TabColumn(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        content = content,
+    )
+}
+
+/** A small heading for a group of settings inside a tab. */
+@Composable
+private fun PanelLabel(label: Int) {
+    Text(
+        stringResource(label),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 2.dp),
+    )
 }
 
 /** Lighter ↔ darker for Grayscale and B&W; applied when the finger lifts. */
