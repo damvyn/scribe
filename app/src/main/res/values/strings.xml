@@ -5,8 +5,6 @@
     <string name="empty_body">Take photos or pick images from your gallery to make your first PDF.</string>
     <string name="take_photo">Take photo</string>
     <string name="open_gallery">Choose from gallery</string>
-    <string name="page_removed">Page removed</string>
-    <string name="undo">Undo</string>
     <string name="need_one_page">Add at least one page to make a PDF</string>
     <string name="image_unavailable">Can\'t load image</string>
     <string name="discard_title">Discard this PDF?</string>
@@ -59,6 +57,7 @@
     <string name="retake_camera">New photo</string>
     <string name="retake_gallery">From gallery</string>
     <string name="delete_page">Delete page</string>
+    <string name="delete_page_title">Delete page %1$d?</string>
     <string name="edit_edges">Edit edges</string>
     <string name="quality">Quality</string>
     <string name="quality_small">Small</string>

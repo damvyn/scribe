@@ -247,7 +247,6 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
             processing = vm.processing,
             onMovePage = { from, to -> vm.updatePages(vm.pages.move(from, to)) },
             onRemovePage = { id -> vm.updatePages(vm.pages.remove(id)) },
-            onRestorePage = { page, index -> vm.updatePages(vm.pages.restore(page, index)) },
             onRetakePage = ::retake,
             onCamera = openCamera,
             onGallery = openGallery,

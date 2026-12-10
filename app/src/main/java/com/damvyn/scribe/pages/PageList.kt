@@ -65,14 +65,6 @@ data class PageList(
         return if (kept.size == pages.size) this else copy(pages = kept)
     }
 
-    /** Puts a removed page back at [index] (clamped to the list), e.g. for "Undo". */
-    fun restore(page: Page, index: Int): PageList {
-        if (pages.any { it.id == page.id }) return this
-        val list = pages.toMutableList()
-        list.add(index.coerceIn(0, list.size), page)
-        return PageList(list, maxOf(nextId, page.id + 1))
-    }
-
     /** Moves the page at [from] to [to]; out-of-range indexes leave the list unchanged. */
     fun move(from: Int, to: Int): PageList {
         if (from == to || from !in pages.indices || to !in pages.indices) return this

@@ -23,10 +23,6 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -65,7 +61,9 @@ import com.damvyn.scribe.ui.theme.isLightTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Slider
@@ -140,7 +138,6 @@ fun SaveScreen(
     processing: Set<Long>,
     onMovePage: (from: Int, to: Int) -> Unit,
     onRemovePage: (Long) -> Unit,
-    onRestorePage: (Page, Int) -> Unit,
     onRetakePage: (Long, fromGallery: Boolean) -> Unit,
     onCamera: () -> Unit,
     onGallery: () -> Unit,
@@ -162,9 +159,6 @@ fun SaveScreen(
     val listState = rememberLazyListState(initialFirstVisibleItemIndex = previewPage.coerceIn(0, maxOf(0, pages.size - 1)))
     val stripState = rememberLazyGridState()
     val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
-    val pageRemovedText = stringResource(R.string.page_removed)
-    val undoText = stringResource(R.string.undo)
     // The active page: the one the user tapped (page 1 at first), kept by id so it stays active when
     // pages move. The counter, the outline and the page buttons all follow it; scrolling doesn't.
     var activeId by rememberSaveable { mutableLongStateOf(pages.getOrNull(previewPage)?.id ?: -1L) }
@@ -185,29 +179,41 @@ fun SaveScreen(
     }
     // select and remove are passed on as `::select` / `::remove`, which the Compose compiler
     // remembers from the first composition: they must read the pages and callbacks through State,
-    // or they keep acting on the first list (a second delete did nothing, Undo restored the wrong page).
+    // or they keep acting on the first list (a second delete did nothing).
     val latestPages by rememberUpdatedState(pages)
     val removePage by rememberUpdatedState(onRemovePage)
-    val restorePage by rememberUpdatedState(onRestorePage)
+    // The page waiting for "Delete page N?" to be confirmed, by id.
+    var confirmDeleteId by rememberSaveable { mutableStateOf<Long?>(null) }
     fun select(index: Int) {
         latestPages.getOrNull(index)?.let { activeId = it.id }
         scope.launch { listState.animateScrollToItem(index) }
     }
+    /** The delete button: asks first. */
     fun remove(index: Int) {
+        confirmDeleteId = latestPages.getOrNull(index)?.id
+    }
+    fun deleteConfirmed(id: Long) {
         val pages = latestPages
-        val page = pages.getOrNull(index) ?: return
+        val index = pages.indexOfFirst { it.id == id }
+        if (index < 0) return
         // The next page (or the one before, for the last) becomes active.
         (pages.getOrNull(index + 1) ?: pages.getOrNull(index - 1))?.let { activeId = it.id }
-        removePage(page.id)
-        scope.launch {
-            snackbar.currentSnackbarData?.dismiss()
-            val result = snackbar.showSnackbar(pageRemovedText, actionLabel = undoText, duration = SnackbarDuration.Long)
-            if (result == SnackbarResult.ActionPerformed) {
-                restorePage(page, index)
-                activeId = page.id
-                listState.animateScrollToItem(index)
-            }
-        }
+        removePage(id)
+    }
+
+    val confirmIndex = confirmDeleteId?.let { id -> pages.indexOfFirst { it.id == id } } ?: -1
+    confirmDeleteId?.takeIf { confirmIndex >= 0 }?.let { id ->
+        val index = confirmIndex
+        AlertDialog(
+            onDismissRequest = { confirmDeleteId = null },
+            title = { Text(stringResource(R.string.delete_page_title, index + 1)) },
+            confirmButton = {
+                TextButton(onClick = { confirmDeleteId = null; deleteConfirmed(id) }) {
+                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDeleteId = null }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -231,7 +237,6 @@ fun SaveScreen(
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
-                SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
                 // Save, in the top right corner over the preview (the page counter is top left).
                 Button(
                     onClick = { onSave(options, pdfName, null) },

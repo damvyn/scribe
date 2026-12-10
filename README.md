@@ -18,7 +18,7 @@ An Android app that turns photos of documents (from the camera or the photo gall
 ## How to use
 
 1. **Add pages.** On Home, tap the big round button to photograph pages, or the Gallery button to pick photos. Scribe finds each page's edges, crops and straightens it.
-2. **Check the pages.** The editor shows the PDF as it will look. Tap a page to select it (blue outline); the buttons on the right rotate it, adjust its edges, retake it (new photo or from the gallery) or delete it (with Undo). Pinch or double-tap to zoom.
+2. **Check the pages.** The editor shows the PDF as it will look. Tap a page to select it (blue outline); the buttons on the right rotate it, adjust its edges, retake it (new photo or from the gallery) or delete it (after asking). Pinch or double-tap to zoom.
 3. **Arrange them** in the **Page** tab: tap a thumbnail to jump to it, hold and drag to change the order, and use Camera / Gallery to add more pages.
 4. **Choose the look** in **Page setup** (margins, A4 / Letter / Fit to image, Original / Grayscale / B&W) and **Adjust** (Enhance, brightness, contrast, sharpness, for this page or all pages).
 5. **Save** in the **Save to** tab: name the file, turn on **Recognize text** for a searchable PDF, pick the quality, and tap **Save** (top right). PDFs go to `Downloads/Scribe`; the folder button saves somewhere else. Then open or share it, or go back to fix a page and save again.

@@ -53,31 +53,6 @@ class PageListTest {
     }
 
     @Test
-    fun restorePutsPageBackWhereItWas() {
-        val list = PageList.of(listOf("a", "b", "c"))
-        val b = list.pages[1]
-        val restored = list.remove(b.id).restore(b, 1)
-        assertEquals(listOf("a", "b", "c"), restored.uris())
-        assertEquals(b, restored.pages[1])
-    }
-
-    @Test
-    fun restoreClampsIndexAndIgnoresPagesAlreadyThere() {
-        val list = PageList.of(listOf("a", "b"))
-        val a = list.pages[0]
-        assertEquals(listOf("b", "a"), list.remove(a.id).restore(a, 10).uris())
-        assertSame(list, list.restore(a, 0))
-    }
-
-    @Test
-    fun idsStayUniqueAfterRestoreThenAdd() {
-        val list = PageList.of(listOf("a", "b"))
-        val b = list.pages[1]
-        val next = list.remove(b.id).restore(b, 1).add(listOf("c"))
-        assertEquals(3, next.pages.map { it.id }.toSet().size)
-    }
-
-    @Test
     fun moveForwardAndBackward() {
         val list = PageList.of(listOf("a", "b", "c", "d"))
         assertEquals(listOf("b", "c", "a", "d"), list.move(0, 2).uris())

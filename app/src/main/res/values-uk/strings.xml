@@ -7,8 +7,6 @@
     <string name="empty_body">Сфотографуйте документи або виберіть зображення з галереї, щоб створити свій перший PDF.</string>
     <string name="take_photo">Зробити фото</string>
     <string name="open_gallery">Вибрати з галереї</string>
-    <string name="page_removed">Сторінку видалено</string>
-    <string name="undo">Повернути</string>
     <string name="need_one_page">Додайте хоча б одну сторінку, щоб створити PDF</string>
     <string name="image_unavailable">Не вдалося завантажити зображення</string>
     <string name="discard_title">Відмовитися від цього PDF?</string>
@@ -61,6 +59,7 @@
     <string name="retake_camera">Нове фото</string>
     <string name="retake_gallery">З галереї</string>
     <string name="delete_page">Видалити сторінку</string>
+    <string name="delete_page_title">Видалити сторінку %1$d?</string>
     <string name="edit_edges">Змінити краї</string>
     <string name="quality">Якість</string>
     <string name="quality_small">Мала</string>
