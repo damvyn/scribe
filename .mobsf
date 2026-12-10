@@ -5,8 +5,11 @@
     - app/build
   ignore-rules:
     # StrandHogg 2.0 only affects Android 9 and older. The rule reads targetSdk from the
-    # manifest, but ours is in app/build.gradle.kts (targetSdk 37, minSdk 33).
+    # manifest, but ours is in app/build.gradle.kts (targetSdk 37, minSdk 29).
     - android_task_hijacking2
+    # singleTask task hijacking (StrandHogg 1) only applies below targetSdk 28; same reason as
+    # above. MainActivity is singleTask so a share reaches the Scribe that is already open.
+    - android_task_hijacking1
   severity-filter:
     - WARNING
     - ERROR
