@@ -1,8 +1,9 @@
 <resources>
-    <style name="Theme.Scribe" parent="android:Theme.Material.NoActionBar">
+    <style name="Theme.Scribe.Base" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/background</item>
-        <item name="android:windowSplashScreenBackground">@color/background</item>
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
-        <item name="android:windowSplashScreenIconBackgroundColor">@color/icon_background</item>
     </style>
+
+    <!-- Android 10 and 11 have no system startup screen: the window background shows instead.
+         values-v31 adds the startup screen for Android 12+. -->
+    <style name="Theme.Scribe" parent="Theme.Scribe.Base" />
 </resources>

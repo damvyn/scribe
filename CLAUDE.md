@@ -7,7 +7,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 **Scribe** (earlier names: "PDF Maker", then "Pdfenko"; renamed to Scribe on 2026-12-09; package `com.damvyn.scribe`) is an Android app that takes several images (from the camera or the photo gallery) and combines them into a single PDF file.
 
 - Kotlin + Jetpack Compose (single-activity). No XML layouts.
-- `minSdk = 33` (Android 13). Don't add compatibility code or permission branches for older API levels.
+- `minSdk = 29` (Android 10, lowered from 33 on 2026-12-11). Lint's NewApi check must stay clean. Version branches so far: `setApplicationNightMode` only on Android 12+ (`AppViewModel.applyNightMode`), the system startup screen only in `values-v31/themes.xml`. Don't request storage or media permissions on any version.
 - PDFs are written by the app's own small PDF writer (`pdf/PdfWriter.kt`, one full-page image per page: JPEG for Original, 1-bit Flate for Black & White, plus an optional invisible text layer from `pdf/PdfText.kt`). There is no PDF library dependency. Layout math (`placeImage`, `maxImageSide`) is in `pdf/PdfOptions.kt`. Both are unit-tested.
 
 ## UI style ("Camera first", chosen 2026-12-09)
@@ -53,18 +53,18 @@ Use the Gradle wrapper via `.\gradlew.bat` (or `./gradlew` from Git Bash):
 - `adb` is not on PATH: use `$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe`. To screenshot the phone, run `adb exec-out screencap -p > file.png`. If the image is black, the phone is locked; ask the user to unlock it.
 - `compileSdk` must be API 37.2 (`release(37) { minorApiLevel = 2 }`): the current Compose libraries won't build against 37.0.
 - Second test phone: Xiaomi Mi 10 (serial `7c5d4731`, Android 13, real Google Play services, 1080×2340). Use it to test Google's scanner path. When two phones are connected, pass `adb -s <serial>`. On Xiaomi, installing over USB needs Developer options → "Install via USB" turned on, plus tapping Install on the phone. Its automated taps (`input tap`) also need "USB debugging (Security settings)", and even with it on, they were still blocked, so ask the user to do the taps on that phone.
-- First test phone: serial `R9HRB07AGFT` (LineageOS GSI with microG), Android 13 (API 33, the minimum), at 720×1600. Its system UI is in Ukrainian, so the photo picker's buttons and the app itself are in Ukrainian. In the picker, only the first two rows (6 images) are test images.
+- First test phone: serial `R9HRB07AGFT` (LineageOS GSI with microG), Android 13 (API 33), at 720×1600. Its system UI is in Ukrainian, so the photo picker's buttons and the app itself are in Ukrainian. In the picker, only the first two rows (6 images) are test images.
 - README screenshots (`docs/screenshots/`, 360×800 JPEG) are taken in English: `adb shell cmd locale set-app-locales com.damvyn.scribe --locales en-US`, and reset afterwards with `--locales ""`.
 - Testing on the phone with adb: debug builds take about 5 s to start, so wait before tapping. Test images are in `/sdcard/Pictures/PDFMakerTest/` and show first in the picker; the other photos are the user's own, so don't select them. `input draganddrop x1 y1 x2 y2 1500` does a long-press drag, while `input swipe` and `input motionevent` don't trigger a long press.
 - The test phone's camera app (LineageOS Aperture) doesn't draw the Cancel/Confirm buttons on its review screen. This is why the app has its own camera. To list the app's saved camera photos, run `adb shell run-as com.damvyn.scribe ls files/pages`.
 
-## Android 13+ media and camera
+## Media and camera
 
-- Gallery: use the system Photo Picker (`ActivityResultContracts.PickMultipleVisualMedia`). It needs **no** runtime permission. Don't request `READ_MEDIA_IMAGES` or `READ_EXTERNAL_STORAGE`.
+- Gallery: use the system Photo Picker (`ActivityResultContracts.PickMultipleVisualMedia`). It needs **no** runtime permission on any version. Don't request `READ_MEDIA_IMAGES` or `READ_EXTERNAL_STORAGE`. On Android 10–12 the manifest's `ModuleDependencies` service asks Google Play services to install the same picker; without Play services AndroidX falls back to the Files app picker.
 - Camera button: opens the camera chosen in Settings. Default is Scribe's own camera; the user can switch to Google's ML Kit Document Scanner (`ui/scan/DocumentScanner.kt`), whose layout we can't change. It finds the page edges, crops and straightens each page, and supports several pages in a row. It runs in Google Play services, so it needs no `CAMERA` permission of our own. Its JPEGs are copied into `files/pages/` (`PageStore.import`).
 - If Google's scanner is chosen but can't start, the app falls back to its own CameraX camera (`ui/camera/CameraScreen.kt`). This happens with no Play services, and also with microG, which the user's test phone has. That camera requests `CAMERA` at runtime and binds with the PreviewView viewport, so photos match the viewfinder. It captures with `CAPTURE_MODE_MAXIMIZE_QUALITY` (JPEG 95), and crops keep up to 4000 px, so small print stays readable.
 - Page detection for our own camera uses OpenCV 5.1 (`pages/DocumentDetector.kt`); the user accepted its ~33 MB size. Contour functions such as `approxPolyDP` and `contourArea` are in `org.opencv.geometry.Geometry` in OpenCV 5, not in `Imgproc`. The straightening is done with Android `Matrix.setPolyToPoly` (`PageProcessor`). The pure corner math is in `pages/Quad.kt` and is unit-tested.
-- `abiFilters` keeps only `arm64-v8a` and `armeabi-v7a`. Add `x86_64` to run on the emulator.
+- `abiFilters` keeps only `arm64-v8a` and `armeabi-v7a`; debug builds also get `x86_64` for the emulator, release builds don't.
 - App state (the page list and background crop jobs) lives in `ui/AppViewModel.kt` with a `SavedStateHandle`. A `Page` keeps `uri` (shown and used), `source` (the original photo) and `corners` (the crop applied, as normalized `Quad` coordinates), so pages can be re-cropped from the original.
 - Gallery photos and our own camera's photos are auto-cropped in the background (`AppViewModel.addAndAutoCrop`, at most two at a time); a photo with no clear page stays as it is. Gallery images are cropped only if every visible edge of the found outline is clearly brighter inside than just outside (`edgeContrasts` / `looksLikePaperEdges` in `pages/Quad.kt`): flat scans and pages filling the frame must not be tilted or cut by a box inside the page.
 - Pages can be rotated (`Page.rotation`, applied after the crop when drawing thumbnails, previews and the PDF).
@@ -79,7 +79,7 @@ Use the Gradle wrapper via `.\gradlew.bat` (or `./gradlew` from Git Bash):
 - Repo: `damvyn/scribe` (private), branch `main`. Workflows: `.github/workflows/ci.yml` (unit tests + lint), `security.yml` (gitleaks, mobsfscan, lint security rules from `app/lint.xml`, dependency graph for Dependabot), `release.yml` (signed APK on `v*` tags or manual run, published as a GitHub Release).
 - Release signing reads `RELEASE_KEYSTORE_FILE`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEY_ALIAS` and `RELEASE_KEY_PASSWORD` from the environment (`app/build.gradle.kts`); without them, the release APK is unsigned. The keystore lives outside the repo, in the user's `Keys\pdf-maker` folder, and is stored as GitHub secrets. Never commit `*.jks` files.
 - `VERSION_NAME` and `VERSION_CODE` environment variables override the version (CI sets them from the tag).
-- `android:allowBackup="false"`, so scanned documents are not copied into cloud backups.
+- `android:allowBackup="false"` (and `fullBackupContent="false"` for Android 10/11), so scanned documents are not copied into cloud backups.
 
 ## Working conventions
 

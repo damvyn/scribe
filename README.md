@@ -43,7 +43,7 @@ Long-press a PDF on Home to rename, delete or remove it from the list. The **?**
 - **Help** (? on Home): how to use, version, permissions, languages, and where to [report a problem](https://github.com/damvyn/scribe/issues).
 - **App languages:** English and Ukrainian (follows the phone's language).
 
-Requires **Android 13 (API 33)** or newer.
+Requires **Android 10 (API 29)** or newer.
 
 ## Install
 

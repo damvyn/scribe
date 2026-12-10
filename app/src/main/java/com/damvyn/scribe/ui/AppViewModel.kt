@@ -6,6 +6,7 @@ import android.app.UiModeManager
 import com.damvyn.scribe.settings.ThemeChoice
 import android.net.Uri
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -26,6 +27,7 @@ import com.damvyn.scribe.pdf.PdfOptions
 import com.damvyn.scribe.pdf.RecentPdf
 import com.damvyn.scribe.pdf.RecentStore
 import com.damvyn.scribe.pdf.sanitizePdfFileName
+import android.os.Build
 import android.os.LocaleList
 import androidx.compose.runtime.snapshotFlow
 import com.damvyn.scribe.ocr.OcrEngine
@@ -113,7 +115,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     private val textJobs = mutableMapOf<String, Deferred<OcrPage?>>()
 
     /** Pages whose text is still being recognised (shown in the File tab). */
-    var textPending by mutableStateOf(0)
+    var textPending by mutableIntStateOf(0)
         private set
 
     /** Languages whose pack is in the app or downloaded, in the order of [OcrLanguages.PACKS]. */
@@ -451,8 +453,11 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     /**
      * Tells Android the app's own light/dark choice. Android remembers it, so the startup screen
      * and window background (values / values-night) match the theme before Compose draws.
+     * Android 12+ only: on 10 and 11 the startup background follows the phone, and Compose still
+     * draws the chosen theme.
      */
     private fun applyNightMode(theme: ThemeChoice) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
         val mode = when (theme) {
             ThemeChoice.System -> UiModeManager.MODE_NIGHT_AUTO
             ThemeChoice.Light -> UiModeManager.MODE_NIGHT_NO

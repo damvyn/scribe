@@ -11,14 +11,15 @@ android {
 
     defaultConfig {
         applicationId = "com.damvyn.scribe"
-        minSdk = 33
+        // Android 10: the first version with MediaStore.Downloads (Downloads/Scribe) and scoped storage.
+        minSdk = 29
         targetSdk = 37
         // CI passes these from the release tag (v0.2 → versionName 0.2, versionCode = run number).
         versionCode = (System.getenv("VERSION_CODE") ?: "1").toInt()
         versionName = System.getenv("VERSION_NAME") ?: "0.1"
 
         // OpenCV ships native code for every processor type; phones only need these two.
-        // (Add "x86_64" here to run on the Android Studio emulator.)
+        // Debug builds also get x86_64 for the Android Studio emulator (see buildTypes).
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a")
         }
@@ -39,6 +40,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // The emulator (x86_64), on top of the phone types from defaultConfig.
+            ndk { abiFilters += "x86_64" }
+        }
         release {
             isMinifyEnabled = false
             if (releaseKeystore != null) signingConfig = signingConfigs.getByName("release")
