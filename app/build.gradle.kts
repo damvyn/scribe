@@ -77,6 +77,7 @@ dependencies {
     implementation(libs.androidx.camera.view)
     implementation(libs.mlkit.document.scanner)
     implementation(libs.opencv)
+    implementation(libs.tesseract4android)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     debugImplementation(libs.androidx.compose.ui.tooling)
 

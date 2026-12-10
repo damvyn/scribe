@@ -84,4 +84,14 @@ class AppSettingsTest {
         val o = PdfOptions(PageSize.Letter, ColorMode.Grayscale, Quality.Small, margins = false, darkness = -0.25f)
         assertEquals(o, pdfOptionsFromMap(o.toMap()))
     }
+
+    @Test
+    fun textRecognitionIsOffByDefaultAndRoundTrips() {
+        assertEquals(false, AppSettings().defaults.searchable)
+        assertEquals(emptyList<String>(), AppSettings().ocrLanguages)
+        val s = AppSettings(defaults = PdfOptions(searchable = true), ocrLanguages = listOf("ukr", "eng", "pol"))
+        assertEquals(s, AppSettings.fromMap(s.changedMap()))
+        // Unknown language codes from a broken or newer setting are dropped.
+        assertEquals(listOf("deu"), AppSettings.fromMap(mapOf("ocr_languages" to "xyz,deu")).ocrLanguages)
+    }
 }

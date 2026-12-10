@@ -1,5 +1,6 @@
 package com.damvyn.scribe.settings
 
+import com.damvyn.scribe.ocr.OcrLanguages
 import com.damvyn.scribe.pdf.Adjust
 import com.damvyn.scribe.pdf.PdfOptions
 
@@ -22,8 +23,17 @@ data class AppSettings(
     val camera: CameraChoice = CameraChoice.Scribe,
     val theme: ThemeChoice = ThemeChoice.System,
     val defaults: PdfOptions = PdfOptions(),
+    /** Text recognition languages (Tesseract codes, in order); empty = the phone's languages. */
+    val ocrLanguages: List<String> = emptyList(),
+    /** Lets Scribe download more languages. Off: the app never connects to the internet. */
+    val allowDownloads: Boolean = false,
 ) {
-    fun toMap(): Map<String, String> = mapOf(CAMERA to camera.name, THEME to theme.name) + defaults.toMap()
+    fun toMap(): Map<String, String> = mapOf(
+        CAMERA to camera.name,
+        THEME to theme.name,
+        OCR_LANGUAGES to OcrLanguages.encode(ocrLanguages),
+        ALLOW_DOWNLOADS to allowDownloads.toString(),
+    ) + defaults.toMap()
 
     /**
      * Only the settings that differ from the app's own defaults. Storing just these means a
@@ -37,6 +47,8 @@ data class AppSettings(
     companion object {
         private const val CAMERA = "camera"
         private const val THEME = "theme"
+        private const val OCR_LANGUAGES = "ocr_languages"
+        private const val ALLOW_DOWNLOADS = "allow_downloads"
 
         /** Reads settings back; anything missing or unknown (e.g. from an older version) keeps its default. */
         fun fromMap(map: Map<String, String?>): AppSettings {
@@ -45,6 +57,8 @@ data class AppSettings(
                 camera = enumOr(map[CAMERA], base.camera),
                 theme = enumOr(map[THEME], base.theme),
                 defaults = pdfOptionsFromMap(map),
+                ocrLanguages = OcrLanguages.decode(map[OCR_LANGUAGES]),
+                allowDownloads = map[ALLOW_DOWNLOADS]?.toBooleanStrictOrNull() ?: base.allowDownloads,
             )
         }
     }
@@ -60,6 +74,7 @@ private const val STRENGTH = "strength"
 private const val BRIGHTNESS = "brightness"
 private const val CONTRAST = "contrast"
 private const val SHARPNESS = "sharpness"
+private const val SEARCHABLE = "searchable"
 
 /** PDF options as text: used for the Settings defaults and to keep a PDF in progress. */
 fun PdfOptions.toMap(): Map<String, String> = mapOf(
@@ -73,6 +88,7 @@ fun PdfOptions.toMap(): Map<String, String> = mapOf(
     BRIGHTNESS to adjust.brightness.toString(),
     CONTRAST to adjust.contrast.toString(),
     SHARPNESS to adjust.sharpness.toString(),
+    SEARCHABLE to searchable.toString(),
 )
 
 /** Reads [toMap] back; anything missing, unknown or out of range keeps its default. */
@@ -92,6 +108,7 @@ fun pdfOptionsFromMap(map: Map<String, String?>): PdfOptions {
             contrast = map.float(CONTRAST, -1f, 1f) ?: base.adjust.contrast,
             sharpness = map.float(SHARPNESS, 0f, 1f) ?: base.adjust.sharpness,
         ),
+        searchable = map[SEARCHABLE]?.toBooleanStrictOrNull() ?: base.searchable,
     )
 }
 

@@ -39,11 +39,12 @@ import com.damvyn.scribe.ui.save.SaveScreen
 import com.damvyn.scribe.ui.scan.rememberDocumentScanner
 import com.damvyn.scribe.settings.CameraChoice
 import com.damvyn.scribe.settings.ThemeChoice
+import com.damvyn.scribe.ui.help.HelpScreen
 import com.damvyn.scribe.ui.settings.SettingsScreen
 import com.damvyn.scribe.ui.theme.ScribeTheme
 
 /** Save is the editor: every page, its settings and Save PDF on one screen. */
-private enum class Screen { Home, Camera, Adjust, Save, Done, Settings }
+private enum class Screen { Home, Camera, Adjust, Save, Done, Settings, Help }
 
 private fun pdfExists(context: android.content.Context, uri: String) =
     com.damvyn.scribe.pdf.PdfExporter(context).exists(uri.toUri())
@@ -149,7 +150,7 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
             confirmDiscard = true
         }
     }
-    BackHandler(enabled = screen == Screen.Settings) { screen = Screen.Home }
+    BackHandler(enabled = screen == Screen.Settings || screen == Screen.Help) { screen = Screen.Home }
     BackHandler(enabled = screen == Screen.Camera) { leaveCamera() }
     BackHandler(enabled = screen == Screen.Adjust) { screen = Screen.Save }
     BackHandler(enabled = screen == Screen.Save) {
@@ -184,8 +185,18 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
             onDeletePdf = { pdf -> vm.deleteRecent(pdf.uri) },
             onRemovePdf = { pdf -> vm.forgetRecent(pdf.uri) },
             onSettings = { screen = Screen.Settings },
+            onHelp = { screen = Screen.Help },
         )
-        Screen.Settings -> SettingsScreen(vm.settings, vm::updateSettings)
+        Screen.Help -> HelpScreen(vm.ocrInstalled, vm.ocrLanguages(), vm.settings.allowDownloads)
+        Screen.Settings -> SettingsScreen(
+            vm.settings,
+            vm::updateSettings,
+            ocrInstalled = vm.ocrInstalled,
+            ocrActive = vm.ocrLanguages(),
+            downloads = vm.downloads,
+            onDownload = vm::downloadLanguage,
+            onDeleteLanguage = vm::deleteLanguage,
+        )
         Screen.Camera -> CameraScreen(
             store = vm.store,
             pageCount = pages.size,
@@ -241,6 +252,7 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
             onGallery = openGallery,
             previewPage = previewPage,
             onPreviewPageChange = { previewPage = it },
+            textPending = vm.textPending,
         )
         Screen.Done -> {
             if (export is ExportState.Done) {

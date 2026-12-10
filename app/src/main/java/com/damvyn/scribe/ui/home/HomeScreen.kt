@@ -71,6 +71,7 @@ fun HomeScreen(
     onDeletePdf: (RecentPdf) -> Unit,
     onRemovePdf: (RecentPdf) -> Unit,
     onSettings: () -> Unit,
+    onHelp: () -> Unit = {},
 ) {
     // Which PDF a dialog is open for (by uri, so it survives rotation).
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
@@ -90,6 +91,9 @@ fun HomeScreen(
                     style = MaterialTheme.typography.headlineMedium,
                     modifier = Modifier.weight(1f),
                 )
+                IconButton(onClick = onHelp) {
+                    Icon(painterResource(R.drawable.ic_help), stringResource(R.string.help))
+                }
                 IconButton(onClick = onSettings) {
                     Icon(painterResource(R.drawable.ic_settings), stringResource(R.string.settings))
                 }

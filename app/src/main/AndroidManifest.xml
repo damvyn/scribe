@@ -3,6 +3,9 @@
 
     <!-- Built-in camera (CameraX). The gallery needs no permission: it uses the system photo picker. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Only to download extra text recognition languages, and only while Settings → "Allow
+         language downloads" is on (off by default). Nothing else in the app uses the network. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Don't hide the app from phones without a camera: the gallery still works there. -->
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 

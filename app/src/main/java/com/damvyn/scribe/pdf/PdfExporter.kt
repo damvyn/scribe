@@ -12,6 +12,7 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import com.damvyn.scribe.ocr.OcrPage
 import com.damvyn.scribe.pages.Page
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -37,12 +38,13 @@ class PdfExporter(context: Context) {
         options: PdfOptions,
         fileName: String,
         target: Uri?,
+        text: suspend (Page) -> OcrPage? = { null },
         onProgress: (done: Int) -> Unit,
     ): Saved = withContext(Dispatchers.IO) {
         val uri = target ?: newDownload(fileName)
         try {
             val stream = resolver.openOutputStream(uri, "wt") ?: error("Cannot write $uri")
-            stream.use { write(pages, options, fileName.removeSuffix(".pdf"), it, onProgress) }
+            stream.use { write(pages, options, fileName.removeSuffix(".pdf"), it, text, onProgress) }
             if (target == null) {
                 resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
             }
@@ -54,10 +56,19 @@ class PdfExporter(context: Context) {
         }
     }
 
-    private suspend fun write(pages: List<Page>, options: PdfOptions, title: String, out: OutputStream, onProgress: (Int) -> Unit) {
+    private suspend fun write(
+        pages: List<Page>,
+        options: PdfOptions,
+        title: String,
+        out: OutputStream,
+        text: suspend (Page) -> OcrPage?,
+        onProgress: (Int) -> Unit,
+    ) {
         val writer = PdfWriter(out)
         pages.forEachIndexed { i, page ->
             coroutineContext.ensureActive()
+            // Usually recognised in the background already; otherwise this waits for it.
+            val words = if (options.searchable) text(page)?.words.orEmpty() else emptyList()
             val adjust = page.adjust ?: options.adjust
             val bitmap = decode(page, maxImageSide(options.pageSize, options.dpi(adjust))) ?: error("Cannot read page ${i + 1}")
             val w = bitmap.width
@@ -70,7 +81,7 @@ class PdfExporter(context: Context) {
                 val filtered = filter(bitmap, options, adjust) ?: error("Filter unavailable")
                 try { jpeg(filtered, options) } finally { filtered.recycle() }
             }
-            writer.addPage(image, place)
+            writer.addPage(image, place, words)
             onProgress(i + 1)
         }
         writer.finish(title)
@@ -118,6 +129,20 @@ class PdfExporter(context: Context) {
         val h = bitmap.height
         val bw = try { BlackWhite.blackWhite(bitmap, options.darkness) } finally { bitmap.recycle() }
         bw?.let { grayBitmap(it, w, h) }
+    }
+
+    /**
+     * [page] prepared for text recognition: upright and rotated like in the PDF, about 250 dpi on
+     * an A4 page, and in paper-normalised grayscale (shadows and tinted paper evened out), which
+     * is what Tesseract reads best. Null if the photo can't be read.
+     */
+    suspend fun ocrImage(page: Page): Bitmap? = withContext(Dispatchers.Default) {
+        val bitmap = decode(page, OCR_MAX_SIDE) ?: return@withContext null
+        val w = bitmap.width
+        val h = bitmap.height
+        val gray = BlackWhite.grayscale(bitmap) ?: return@withContext bitmap // no OpenCV: as it is
+        bitmap.recycle()
+        grayBitmap(gray, w, h)
     }
 
     /** One byte per pixel (0 black … 255 white) as an opaque bitmap. */
@@ -209,6 +234,9 @@ class PdfExporter(context: Context) {
     }.getOrDefault(false)
 
     companion object {
+        /** Long side of the image given to text recognition: ~250 dpi on A4, enough for normal print. */
+        private const val OCR_MAX_SIDE = 3000
+
         const val FOLDER = "Scribe"
     }
 }

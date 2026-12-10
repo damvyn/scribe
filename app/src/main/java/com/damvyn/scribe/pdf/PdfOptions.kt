@@ -32,6 +32,8 @@ data class PdfOptions(
     val darkness: Float = 0f,
     /** The Adjust tab's settings for every page that has none of its own ([com.damvyn.scribe.pages.Page.adjust]). */
     val adjust: Adjust = Adjust(),
+    /** Recognise the text and add it invisibly, so the PDF can be searched and copied from. */
+    val searchable: Boolean = false,
 ) {
     /** True if a page with [adjust] gets [Enhance]: Original colour only. */
     fun enhanced(adjust: Adjust = this.adjust): Boolean = color == ColorMode.Original && adjust.enhance

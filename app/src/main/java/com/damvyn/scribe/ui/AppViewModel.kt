@@ -26,7 +26,18 @@ import com.damvyn.scribe.pdf.PdfOptions
 import com.damvyn.scribe.pdf.RecentPdf
 import com.damvyn.scribe.pdf.RecentStore
 import com.damvyn.scribe.pdf.sanitizePdfFileName
+import android.os.LocaleList
+import androidx.compose.runtime.snapshotFlow
+import com.damvyn.scribe.ocr.OcrEngine
+import com.damvyn.scribe.ocr.OcrLanguages
+import com.damvyn.scribe.ocr.OcrPage
+import com.damvyn.scribe.ocr.PackDownloader
+import kotlinx.coroutines.Job
+import com.damvyn.scribe.pages.Page
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -93,10 +104,132 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
             saved[KEY_FILE_NAME] = value
         }
 
+    private val ocr = OcrEngine(app)
+
+    /** At most two pages recognised at a time: each takes a full CPU core and ~40 MB. */
+    private val ocrSlots = Semaphore(2)
+
+    /** Recognised (or being recognised) text, by [textKey]: page image, rotation and languages. */
+    private val textJobs = mutableMapOf<String, Deferred<OcrPage?>>()
+
+    /** Pages whose text is still being recognised (shown in the File tab). */
+    var textPending by mutableStateOf(0)
+        private set
+
+    /** Languages whose pack is in the app or downloaded, in the order of [OcrLanguages.PACKS]. */
+    var ocrInstalled by mutableStateOf(installedPacks())
+        private set
+
+    private fun installedPacks(): List<String> {
+        val here = OcrLanguages.BUNDLED.toSet() + ocr.installed()
+        return OcrLanguages.AVAILABLE.keys.filter { it in here }
+    }
+
+    /** Language downloads running, with their progress (0..1). */
+    var downloads by mutableStateOf(emptyMap<String, Float>())
+        private set
+
+    private val downloader = PackDownloader(ocr.packDir)
+    private val downloadJobs = mutableMapOf<String, Job>()
+
+    /** Downloads a language (only while the user allows downloads) and starts using it. */
+    fun downloadLanguage(code: String) {
+        val pack = OcrLanguages.pack(code) ?: return
+        if (!settings.allowDownloads || code in downloads || code in ocrInstalled) return
+        downloads = downloads + (code to 0f)
+        downloadJobs[code] = viewModelScope.launch {
+            val ok = try {
+                downloader.download(pack) { p -> viewModelScope.launch { if (code in downloads) downloads = downloads + (code to p) } }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                false
+            } finally {
+                downloads = downloads - code
+                downloadJobs.remove(code)
+            }
+            if (ok) {
+                ocrInstalled = installedPacks()
+                updateSettings(settings.copy(ocrLanguages = (ocrLanguages() + code).distinct()))
+            } else {
+                message = R.string.download_failed
+            }
+        }
+    }
+
+    /** Deletes a downloaded language and stops using it. */
+    fun deleteLanguage(code: String) {
+        if (!ocr.delete(code)) return
+        ocrInstalled = installedPacks()
+        val left = settings.ocrLanguages - code
+        updateSettings(settings.copy(ocrLanguages = left))
+    }
+
+    private fun cancelDownloads() {
+        downloadJobs.values.forEach { it.cancel() }
+    }
+
+    /** The languages to recognise: the user's choice, or the phone's languages that are installed. */
+    fun ocrLanguages(): List<String> {
+        val installed = ocrInstalled.toSet()
+        val chosen = settings.ocrLanguages.filter { it in installed }
+        if (chosen.isNotEmpty()) return chosen
+        val locales = LocaleList.getDefault()
+        return OcrLanguages.defaults((0 until locales.size()).map { locales[it].language }, installed)
+    }
+
+    private fun textKey(page: Page, languages: List<String>) = "${page.uri}|${page.rotation}|${languages.joinToString("+")}"
+
+    /** The text of [page] in [languages]: already recognised, being recognised, or started now. */
+    private fun textJob(page: Page, languages: List<String>): Deferred<OcrPage?> =
+        textJobs.getOrPut(textKey(page, languages)) {
+            textPending++
+            viewModelScope.async(Dispatchers.Default) {
+                try {
+                    ocrSlots.withPermit {
+                        val image = exporter.ocrImage(page) ?: return@withPermit null
+                        try { ocr.recognize(image, languages) } finally { image.recycle() }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    null // no text for this page; the PDF is still saved
+                } catch (e: OutOfMemoryError) {
+                    null
+                } finally {
+                    withContext(NonCancellable + Dispatchers.Main) { textPending-- }
+                }
+            }
+        }
+
+    /**
+     * Starts recognition for every ready page (not while it is still being cropped) when the PDF
+     * is searchable, and drops text that no page shows any more.
+     */
+    private fun scheduleText() {
+        val languages = ocrLanguages()
+        val wanted = if (options.searchable) pages.pages.filter { it.id !in processing } else emptyList()
+        val keys = wanted.map { textKey(it, languages) }.toSet()
+        val shown = pages.pages.map { textKey(it, languages) }.toSet()
+        // Keep what is wanted, and finished text of pages still shown (e.g. switched off and on
+        // again). Stop the rest: a cancelled job must not stay, Save would wait on it.
+        textJobs.entries.removeAll { (key, job) ->
+            val drop = key !in keys && (key !in shown || !job.isCompleted)
+            if (drop) job.cancel()
+            drop
+        }
+        wanted.forEach { textJob(it, languages) }
+    }
+
     init {
         applyNightMode(settings.theme)
         // Leftover photos from an earlier session with no PDF in progress.
         if (pages.isEmpty()) store.clearAll()
+        // Searchable PDF: recognise each page's text in the background as soon as it is ready.
+        viewModelScope.launch {
+            snapshotFlow { Triple(pages.pages, options.searchable, processing) to (settings.ocrLanguages to ocrInstalled) }
+                .collect { scheduleText() }
+        }
         // Forget PDFs the user has deleted since.
         viewModelScope.launch {
             val existing = withContext(Dispatchers.IO) { recents.filter { exporter.exists(it.uri.toUri()) } }
@@ -216,9 +349,12 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         if (export is ExportState.Working || pages.isEmpty()) return
         val toSave = pages.pages
         export = ExportState.Working(0, toSave.size)
+        // Pages not recognised yet start now; saving waits for each page's text in turn.
+        val languages = ocrLanguages()
+        val texts = if (options.searchable) toSave.associate { it.id to textJob(it, languages) } else emptyMap()
         viewModelScope.launch {
             try {
-                val saved = exporter.save(toSave, options, fileName, target) { done ->
+                val saved = exporter.save(toSave, options, fileName, target, text = { texts[it.id]?.await() }) { done ->
                     export = ExportState.Working(done, toSave.size)
                 }
                 val pdf = RecentPdf(saved.uri.toString(), saved.name, toSave.size, saved.sizeBytes, System.currentTimeMillis())
@@ -246,6 +382,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     fun updateSettings(new: AppSettings) {
+        if (!new.allowDownloads) cancelDownloads()
         val themeChanged = new.theme != settings.theme
         settings = new
         settingsStore.save(new)
@@ -302,6 +439,9 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     /** Drops the PDF in progress: its pages, its Save options and its file name. */
     fun discard() {
+        textJobs.values.forEach { it.cancel() }
+        textJobs.clear()
+        ocr.release()
         options = settings.defaults
         fileName = null
         updatePages(PageList())
@@ -324,6 +464,10 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     private fun deleteCrop(uri: String, source: String) {
         if (uri != source) store.delete(uri)
+    }
+
+    override fun onCleared() {
+        ocr.release()
     }
 
     /** Jobs running per page: a retake can start a second job before the first one ends. */

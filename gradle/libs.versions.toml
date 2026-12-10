@@ -9,6 +9,7 @@ junit = "4.13.2"
 camerax = "1.7.0"
 mlkitDocScanner = "16.0.0"
 opencv = "5.1.0"
+tesseract4android = "4.9.0"
 
 [libraries]
 # Not used directly: raises the version CameraX brings in (Dependabot security alert).
@@ -27,6 +28,7 @@ androidx-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", versi
 androidx-camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
 mlkit-document-scanner = { module = "com.google.android.gms:play-services-mlkit-document-scanner", version.ref = "mlkitDocScanner" }
 opencv = { module = "org.opencv:opencv", version.ref = "opencv" }
+tesseract4android = { module = "cz.adaptech.tesseract4android:tesseract4android", version.ref = "tesseract4android" }
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 junit = { module = "junit:junit", version.ref = "junit" }
 

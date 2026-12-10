@@ -146,6 +146,8 @@ fun SaveScreen(
     onGallery: () -> Unit,
     previewPage: Int = 0,
     onPreviewPageChange: (Int) -> Unit = {},
+    /** Pages whose text is still being recognised (searchable PDF). */
+    textPending: Int = 0,
 ) {
     val defaultName = remember { defaultPdfFileName(LocalDate.now()) }
     val name = fileName ?: defaultName.removeSuffix(".pdf")
@@ -319,6 +321,15 @@ fun SaveScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(start = 4.dp),
                         )
+                        SwitchRow(R.string.searchable_text, options.searchable, { on -> set { copy(searchable = on) } }, hint = R.string.searchable_text_hint)
+                        if (options.searchable && textPending > 0) {
+                            Text(
+                                pluralStringResource(R.plurals.text_pending, textPending, textPending),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 4.dp),
+                            )
+                        }
                         PanelLabel(R.string.quality)
                         QualityChoice(options.quality) { q -> set { copy(quality = q) } }
                     }
