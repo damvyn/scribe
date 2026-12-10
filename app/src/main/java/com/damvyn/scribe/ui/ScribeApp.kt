@@ -128,7 +128,8 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
 
     fun leaveCamera() {
         retakeId = -1L
-        screen = when (cameraExit(pages.size)) {
+        // vm.pages, not `pages`: `::leaveCamera` is remembered from when the camera opened.
+        screen = when (cameraExit(vm.pages.size)) {
             CameraExit.Editor -> Screen.Save
             CameraExit.Home -> Screen.Home
         }

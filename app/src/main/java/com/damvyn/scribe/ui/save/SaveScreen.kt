@@ -183,20 +183,27 @@ fun SaveScreen(
         }
         if (!shown) stripState.animateScrollToItem(item)
     }
+    // select and remove are passed on as `::select` / `::remove`, which the Compose compiler
+    // remembers from the first composition: they must read the pages and callbacks through State,
+    // or they keep acting on the first list (a second delete did nothing, Undo restored the wrong page).
+    val latestPages by rememberUpdatedState(pages)
+    val removePage by rememberUpdatedState(onRemovePage)
+    val restorePage by rememberUpdatedState(onRestorePage)
     fun select(index: Int) {
-        pages.getOrNull(index)?.let { activeId = it.id }
+        latestPages.getOrNull(index)?.let { activeId = it.id }
         scope.launch { listState.animateScrollToItem(index) }
     }
     fun remove(index: Int) {
+        val pages = latestPages
         val page = pages.getOrNull(index) ?: return
         // The next page (or the one before, for the last) becomes active.
         (pages.getOrNull(index + 1) ?: pages.getOrNull(index - 1))?.let { activeId = it.id }
-        onRemovePage(page.id)
+        removePage(page.id)
         scope.launch {
             snackbar.currentSnackbarData?.dismiss()
             val result = snackbar.showSnackbar(pageRemovedText, actionLabel = undoText, duration = SnackbarDuration.Long)
             if (result == SnackbarResult.ActionPerformed) {
-                onRestorePage(page, index)
+                restorePage(page, index)
                 activeId = page.id
                 listState.animateScrollToItem(index)
             }
