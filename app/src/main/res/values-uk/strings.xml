@@ -2,6 +2,21 @@
 <!-- Ukrainian. Keep in step with values/strings.xml (StringsTranslationTest checks names and placeholders). -->
 <resources>
     <string name="app_name">Scribe</string>
+    <string name="drafts_header">Незавершені</string>
+    <string name="rename_folder_title">Перейменувати папку</string>
+    <string name="delete_folder_title">Видалити цю папку?</string>
+    <plurals name="delete_folder_body">
+        <item quantity="one">%1$s і %2$d сторінку в ній буде видалено. Цю дію не можна скасувати.</item>
+        <item quantity="few">%1$s і %2$d сторінки в ній буде видалено. Цю дію не можна скасувати.</item>
+        <item quantity="many">%1$s і %2$d сторінок у ній буде видалено. Цю дію не можна скасувати.</item>
+        <item quantity="other">%1$s і %2$d сторінки в ній буде видалено. Цю дію не можна скасувати.</item>
+    </plurals>
+    <string name="folder_deleted">Папку видалено</string>
+    <string name="folder_missing">Цієї папки вже немає</string>
+    <string name="remove_title">Прибрати зі списку?</string>
+    <string name="remove_body">%1$s залишиться в «%2$s». Зі списку прибирається лише запис.</string>
+    <string name="remove_body_unknown">%1$s залишиться на телефоні. Зі списку прибирається лише запис.</string>
+    <string name="remove">Прибрати</string>
     <string name="recent_pdfs">Нещодавні PDF</string>
     <string name="empty_title">Тут з’являться ваші PDF</string>
     <string name="empty_body">Сфотографуйте документи або виберіть зображення з галереї, щоб створити свій перший PDF.</string>
@@ -9,10 +24,6 @@
     <string name="open_gallery">Вибрати з галереї</string>
     <string name="need_one_page">Додайте хоча б одну сторінку, щоб створити PDF</string>
     <string name="image_unavailable">Не вдалося завантажити зображення</string>
-    <string name="discard_title">Відмовитися від цього PDF?</string>
-    <string name="discard_body">Вибрані сторінки буде прибрано з цього PDF. Ваші фото залишаться в галереї.</string>
-    <string name="discard">Відмовитися</string>
-    <string name="keep_editing">Продовжити</string>
     <string name="camera">Камера</string>
     <string name="gallery">Галерея</string>
     <string name="photo_not_saved">Фото не збережено. Спробуйте ще раз.</string>

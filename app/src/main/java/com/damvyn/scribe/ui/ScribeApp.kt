@@ -13,9 +13,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
@@ -85,7 +83,6 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
     var previewPage by rememberSaveable { mutableIntStateOf(0) }
     // Retake: the page whose photo the next camera shot, scan or gallery pick replaces (-1: none).
     var retakeId by rememberSaveable { mutableLongStateOf(-1L) }
-    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
 
     vm.message?.let { msg ->
         LaunchedEffect(msg) {
@@ -131,7 +128,10 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
         // vm.pages, not `pages`: `::leaveCamera` is remembered from when the camera opened.
         screen = when (cameraExit(vm.pages.size)) {
             CameraExit.Editor -> Screen.Save
-            CameraExit.Home -> Screen.Home
+            CameraExit.Home -> {
+                vm.closeDraft() // no photos taken: no folder
+                Screen.Home
+            }
         }
     }
     fun retake(id: Long, fromGallery: Boolean) {
@@ -142,14 +142,10 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
             else -> screen = Screen.Camera
         }
     }
+    // Back from the editor: the pages stay as a folder on Home (an empty draft is removed).
     fun leaveEditor() {
-        if (pages.isEmpty()) {
-            // Nothing to lose, but reset the Save options and file name for the next PDF.
-            vm.discard()
-            screen = Screen.Home
-        } else {
-            confirmDiscard = true
-        }
+        vm.closeDraft()
+        screen = Screen.Home
     }
     BackHandler(enabled = screen == Screen.Settings || screen == Screen.Help) { screen = Screen.Home }
     BackHandler(enabled = screen == Screen.Camera) { leaveCamera() }
@@ -186,6 +182,11 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
             onDeletePdf = { pdf -> vm.deleteRecent(pdf.uri) },
             onRemovePdf = { pdf -> vm.forgetRecent(pdf.uri) },
             onSettings = { screen = Screen.Settings },
+            drafts = vm.drafts,
+            onOpenDraft = { draft -> if (vm.openDraft(draft.id)) screen = Screen.Save },
+            onRenameDraft = { draft, name -> vm.renameDraft(draft.id, name) },
+            onDeleteDraft = { draft -> vm.deleteDraft(draft.id) },
+            pdfFolder = { pdf -> vm.pdfFolder(pdf.uri) },
             onHelp = { screen = Screen.Help },
         )
         Screen.Help -> HelpScreen(vm.ocrInstalled, vm.ocrLanguages(), vm.settings.allowDownloads)
@@ -253,6 +254,7 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
             previewPage = previewPage,
             onPreviewPageChange = { previewPage = it },
             textPending = vm.textPending,
+            draftName = vm.draftName,
         )
         Screen.Done -> {
             if (export is ExportState.Done) {
@@ -276,23 +278,4 @@ private fun ScribeScreens(vm: AppViewModel, screenState: MutableState<Screen>) {
         }
     }
 
-    if (confirmDiscard) {
-        AlertDialog(
-            onDismissRequest = { confirmDiscard = false },
-            title = { Text(stringResource(R.string.discard_title)) },
-            text = { Text(stringResource(R.string.discard_body)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmDiscard = false
-                    vm.discard()
-                    screen = Screen.Home
-                }) { Text(stringResource(R.string.discard)) }
-            },
-            dismissButton = {
-                TextButton(onClick = { confirmDiscard = false }) {
-                    Text(stringResource(R.string.keep_editing))
-                }
-            },
-        )
-    }
 }

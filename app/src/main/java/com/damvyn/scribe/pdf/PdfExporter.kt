@@ -228,6 +228,21 @@ class PdfExporter(context: Context) {
         }
     }.getOrDefault(false) || !exists(uri)
 
+    /**
+     * The folder a saved PDF is in, as a path ("Download/Scribe", or "Documents/Scans" for a place
+     * the user picked), or null if Android doesn't say.
+     */
+    fun folderOf(uri: Uri): String? = runCatching {
+        if (DocumentsContract.isDocumentUri(appContext, uri)) {
+            // Phone storage documents have ids like "primary:Scans/Invoice.pdf"; other providers' ids mean nothing.
+            DocumentsContract.getDocumentId(uri).substringAfter(':', "").substringBeforeLast('/', "")
+        } else {
+            resolver.query(uri, arrayOf(MediaStore.MediaColumns.RELATIVE_PATH), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0) else null
+            }
+        }
+    }.getOrNull()?.trim('/')?.ifBlank { null }
+
     /** True if the saved PDF still exists (the user may have deleted it). */
     fun exists(uri: Uri): Boolean = runCatching {
         resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { it.moveToFirst() } ?: false

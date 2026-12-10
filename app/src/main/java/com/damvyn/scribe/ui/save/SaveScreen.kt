@@ -145,8 +145,10 @@ fun SaveScreen(
     onPreviewPageChange: (Int) -> Unit = {},
     /** Pages whose text is still being recognised (searchable PDF). */
     textPending: Int = 0,
+    /** The folder's name: the PDF's file name until the user types one. */
+    draftName: String = "",
 ) {
-    val defaultName = remember { defaultPdfFileName(LocalDate.now()) }
+    val defaultName = sanitizePdfFileName(draftName, defaultPdfFileName(LocalDate.now()))
     val name = fileName ?: defaultName.removeSuffix(".pdf")
     val pdfName = sanitizePdfFileName(name, defaultName)
     val working = export as? ExportState.Working

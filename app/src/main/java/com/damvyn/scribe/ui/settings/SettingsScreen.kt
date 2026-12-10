@@ -75,18 +75,18 @@ fun SettingsScreen(
         ) {
             Text(stringResource(R.string.settings), style = MaterialTheme.typography.headlineMedium)
 
+            Section(R.string.appearance)
+            val themes = listOf(ThemeChoice.System, ThemeChoice.Light, ThemeChoice.Dark)
+            Segmented(listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark), themes.indexOf(settings.theme)) {
+                onChange(settings.copy(theme = themes[it]))
+            }
+
             Section(R.string.settings_camera)
             val cameras = listOf(CameraChoice.Scribe, CameraChoice.Google)
             Segmented(listOf(R.string.camera_scribe, R.string.camera_google), cameras.indexOf(settings.camera)) {
                 onChange(settings.copy(camera = cameras[it]))
             }
             Hint(if (settings.camera == CameraChoice.Scribe) R.string.camera_scribe_hint else R.string.camera_google_hint)
-
-            Section(R.string.appearance)
-            val themes = listOf(ThemeChoice.System, ThemeChoice.Light, ThemeChoice.Dark)
-            Segmented(listOf(R.string.theme_system, R.string.theme_light, R.string.theme_dark), themes.indexOf(settings.theme)) {
-                onChange(settings.copy(theme = themes[it]))
-            }
 
             Section(R.string.pdf_defaults)
             Hint(R.string.pdf_defaults_hint)

@@ -20,14 +20,18 @@ fun rotationForOrientation(degrees: Int): Int? = when {
 }
 
 /**
- * File name of a photo the app stored itself, from its content URI
- * ("content://<authority>/pages/<name>"), or null for any other URI (e.g. a gallery photo).
+ * Where a photo the app stored itself lives, relative to the app's files folder
+ * ("drafts/<draft id>/<name>"), from its content URI ("content://<authority>/drafts/<id>/<name>");
+ * null for any other URI (e.g. a gallery photo) or anything that could point outside a draft.
  */
-fun ownedPageFileName(uri: String, authority: String): String? {
-    val prefix = "content://$authority/pages/"
+fun ownedPagePath(uri: String, authority: String): String? {
+    val prefix = "content://$authority/drafts/"
     if (!uri.startsWith(prefix)) return null
-    val name = uri.removePrefix(prefix)
-    return name.takeIf { it.isNotEmpty() && '/' !in it && name != ".." && name != "." }
+    val parts = uri.removePrefix(prefix).split('/')
+    if (parts.size != 2 || !Draft.isValidId(parts[0])) return null
+    val name = parts[1]
+    if (name.isEmpty() || name == "." || name == ".." || '\\' in name) return null
+    return "drafts/${parts[0]}/$name"
 }
 
 /**

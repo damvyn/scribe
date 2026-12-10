@@ -13,10 +13,10 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.SavedStateHandle
 import com.damvyn.scribe.settings.AppSettings
 import com.damvyn.scribe.settings.SettingsStore
-import com.damvyn.scribe.settings.pdfOptionsFromMap
-import com.damvyn.scribe.settings.toMap
 import androidx.lifecycle.viewModelScope
 import com.damvyn.scribe.R
+import com.damvyn.scribe.pages.Draft
+import com.damvyn.scribe.pages.DraftStore
 import com.damvyn.scribe.pages.PageList
 import com.damvyn.scribe.pages.PageProcessor
 import com.damvyn.scribe.pages.PageStore
@@ -45,21 +45,44 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
+import java.time.LocalDateTime
+import java.util.UUID
 
 /**
- * Holds the PDF being built. Lives across screen rotation, so background cropping isn't lost,
- * and saves the page list so it also survives Android closing the app in the background.
+ * Holds the PDF being built (the open draft) and the drafts kept as folders on Home. Lives across
+ * screen rotation, so background cropping isn't lost. Every change to the open draft is written
+ * to its folder ([DraftStore]), so it also survives closing the app.
  */
 class AppViewModel(app: Application, private val saved: SavedStateHandle) : AndroidViewModel(app) {
-    val store = PageStore(app)
+    private val draftStore = DraftStore(app)
+
+    /** Writes drafts one at a time, in the order of the changes. */
+    private val draftIo = Dispatchers.IO.limitedParallelism(1)
+
+    /** The open draft's id (its folder), or null: none open yet (Home, or before the first page). */
+    var draftId by mutableStateOf(saved.get<String>(KEY_DRAFT)?.takeIf { Draft.isValidId(it) })
+        private set
+
+    /** The open draft's name, shown on Home; also the PDF's default file name. */
+    var draftName by mutableStateOf("")
+        private set
+
+    /** Drafts with pages, newest first: shown as folders on Home. */
+    var drafts by mutableStateOf(emptyList<Draft>())
+        private set
+
+    val store = PageStore(app) { draftStore.folder(ensureDraft()) }
     private val processor = PageProcessor(app, store)
 
-    var pages by mutableStateOf(PageList.decode(saved.get<List<String>>(KEY_PAGES).orEmpty()))
+    var pages by mutableStateOf(PageList())
         private set
 
-    /** Pages currently being detected or cropped (show a spinner on them). */
-    var processing by mutableStateOf(emptySet<Long>())
-        private set
+    /** Background jobs (detect, crop) running per draft and page: a retake can start a second one. */
+    private var running by mutableStateOf(emptyMap<Pair<String?, Long>, Int>())
+
+    /** The open draft's pages currently being detected or cropped (show a spinner on them). */
+    val processing: Set<Long>
+        get() = running.keys.filter { it.first == draftId }.mapTo(HashSet()) { it.second }
 
     /** A short message for the UI to show once (string resource id). */
     var message by mutableStateOf<Int?>(null)
@@ -81,29 +104,24 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     var settings by mutableStateOf(settingsStore.load())
         private set
 
-    private var optionsState by mutableStateOf(
-        saved.get<HashMap<String, String>>(KEY_OPTIONS)?.let { pdfOptionsFromMap(it) } ?: settings.defaults,
-    )
+    private var optionsState by mutableStateOf(settings.defaults)
 
-    /**
-     * Save screen settings, kept while the user goes back to edit and saves again. Saved with the
-     * page list, so they also survive Android closing the app in the background.
-     */
+    /** The editor's settings for the open draft; kept with it, so they survive closing the app. */
     var options: PdfOptions
         get() = optionsState
         set(value) {
             optionsState = value
-            saved[KEY_OPTIONS] = HashMap(value.toMap())
+            persist()
         }
 
-    private var fileNameState by mutableStateOf(saved.get<String>(KEY_FILE_NAME))
+    private var fileNameState by mutableStateOf<String?>(null)
 
-    /** The file name typed on the Save screen; null until then (a dated default is used). */
+    /** The file name typed on the Save screen; null until then (the draft's name is used). */
     var fileName: String?
         get() = fileNameState
         set(value) {
             fileNameState = value
-            saved[KEY_FILE_NAME] = value
+            persist()
         }
 
     private val ocr = OcrEngine(app)
@@ -225,8 +243,15 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     init {
         applyNightMode(settings.theme)
-        // Leftover photos from an earlier session with no PDF in progress.
-        if (pages.isEmpty()) store.clearAll()
+        // The draft that was open when Android closed the app in the background.
+        draftId?.let { id -> draftStore.load(id)?.let(::show) ?: setDraft(null) }
+        viewModelScope.launch {
+            val list = withContext(draftIo) {
+                store.deleteLegacy()
+                draftStore.list(keep = draftId)
+            }
+            drafts = list
+        }
         // Searchable PDF: recognise each page's text in the background as soon as it is ready.
         viewModelScope.launch {
             snapshotFlow { Triple(pages.pages, options.searchable, processing) to (settings.ocrLanguages to ocrInstalled) }
@@ -241,7 +266,117 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     fun updatePages(next: PageList) {
         pages = next
-        saved[KEY_PAGES] = ArrayList(next.encode())
+        persist()
+    }
+
+    private fun setDraft(id: String?) {
+        draftId = id
+        saved[KEY_DRAFT] = id
+    }
+
+    /** Shows [draft] in the editor (without writing it back). */
+    private fun show(draft: Draft) {
+        setDraft(draft.id)
+        draftName = draft.name
+        pages = draft.pages
+        optionsState = draft.options
+        fileNameState = draft.fileName
+    }
+
+    /** The open draft's id; a new, empty draft (folder) is started if none is open. */
+    private fun ensureDraft(): String {
+        draftId?.let { return it }
+        val id = "${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(8)}"
+        setDraft(id)
+        draftName = Draft.defaultName(LocalDateTime.now())
+        return id
+    }
+
+    /** Writes the open draft to its folder and puts it first on Home. */
+    private fun persist() {
+        val id = draftId ?: return
+        val draft = Draft(id, draftName, System.currentTimeMillis(), pages, options, fileName)
+        drafts = listOf(draft).filter { !it.pages.isEmpty() } + drafts.filterNot { it.id == id }
+        viewModelScope.launch(draftIo) { draftStore.save(draft) }
+    }
+
+    /**
+     * Applies a background job's result to draft [owner]'s pages: the open pages, or the draft on
+     * disk if the user has switched to another one meanwhile.
+     */
+    private fun updatePagesOf(owner: String?, change: (PageList) -> PageList) {
+        if (owner == draftId) {
+            updatePages(change(pages))
+            return
+        }
+        if (owner == null) return
+        viewModelScope.launch {
+            val next = withContext(draftIo) {
+                draftStore.load(owner)?.let { it.copy(pages = change(it.pages)) }?.also(draftStore::save)
+            } ?: return@launch
+            if (owner != draftId) drafts = drafts.map { if (it.id == owner) next else it }
+        }
+    }
+
+    /** Home → a folder: opens that draft in the editor. False if it is gone. */
+    fun openDraft(id: String): Boolean {
+        if (id == draftId) return true
+        closeDraft()
+        val draft = draftStore.load(id)
+        if (draft == null || draft.pages.isEmpty()) {
+            drafts = drafts.filterNot { it.id == id }
+            message = R.string.folder_missing
+            return false
+        }
+        show(draft)
+        return true
+    }
+
+    /**
+     * Leaves the open draft (back to Home): it stays as a folder, unless it has no pages or
+     * [delete] is set, then its folder is removed. The next pages start a new draft.
+     */
+    fun closeDraft(delete: Boolean = false) {
+        val id = draftId
+        if (id != null && (delete || pages.isEmpty())) {
+            drafts = drafts.filterNot { it.id == id }
+            viewModelScope.launch(draftIo) { draftStore.delete(id) }
+        }
+        textJobs.values.forEach { it.cancel() }
+        textJobs.clear()
+        ocr.release()
+        setDraft(null)
+        draftName = ""
+        pages = PageList()
+        optionsState = settings.defaults
+        fileNameState = null
+    }
+
+    /** Home → folder → Delete: removes the draft and all its photos. */
+    fun deleteDraft(id: String) {
+        if (id == draftId) {
+            closeDraft(delete = true)
+        } else {
+            drafts = drafts.filterNot { it.id == id }
+            viewModelScope.launch(draftIo) { draftStore.delete(id) }
+        }
+        message = R.string.folder_deleted
+    }
+
+    /** Home → folder → Rename. */
+    fun renameDraft(id: String, input: String) {
+        val name = Draft.cleanName(input) ?: return
+        if (id == draftId) {
+            draftName = name
+            persist()
+            return
+        }
+        val old = drafts.find { it.id == id } ?: return
+        val next = old.copy(name = name)
+        drafts = drafts.map { if (it.id == id) next else it }
+        viewModelScope.launch(draftIo) {
+            draftStore.load(id)?.let { draftStore.save(it.copy(name = name)) }
+        }
     }
 
     fun messageShown() {
@@ -253,10 +388,22 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
      * when it is clearly a photo of paper on a background. Flat scans and screenshots stay as
      * they are.
      */
-    fun addGalleryImages(uris: List<String>) = addAndAutoCrop(uris, requireBackground = true)
+    fun addGalleryImages(uris: List<String>) {
+        val owner = ensureDraft()
+        val folder = draftStore.folder(owner)
+        val wanted = uris.distinct()
+        viewModelScope.launch {
+            // Copied into the draft's folder: the gallery only lends them until the app closes.
+            val copies = withContext(Dispatchers.IO) {
+                wanted.mapNotNull { uri -> store.import(uri.toUri(), folder)?.let { store.uriFor(it).toString() } }
+            }
+            if (copies.size < wanted.size) message = R.string.photo_not_saved
+            if (copies.isNotEmpty()) addAndAutoCrop(owner, copies, requireBackground = true)
+        }
+    }
 
     /** A photo from the built-in camera: add it now, crop it to the page in the background. */
-    fun addCameraPhoto(uri: String) = addAndAutoCrop(listOf(uri), requireBackground = false)
+    fun addCameraPhoto(uri: String) = addAndAutoCrop(ensureDraft(), listOf(uri), requireBackground = false)
 
     /**
      * Adds the photos, then looks for a page in each one (OpenCV) and crops to it. A photo with no
@@ -265,7 +412,9 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
      */
     private val cropSlots = Semaphore(2)
 
-    private fun addAndAutoCrop(uris: List<String>, requireBackground: Boolean) {
+    private fun addAndAutoCrop(owner: String, uris: List<String>, requireBackground: Boolean) {
+        // The user left this draft meanwhile: add the pages to it as they are.
+        if (owner != draftId) return updatePagesOf(owner) { it.add(uris) }
         val before = pages.pages.map { it.id }.toSet()
         val next = pages.add(uris)
         if (next === pages) return
@@ -275,7 +424,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
                 // At most two at a time: each decodes a full-size photo.
                 cropSlots.withPermit { processor.autoCrop(page.uri, requireBackground) }?.let { cropped ->
                     // Only if the page still shows this photo (not retaken meanwhile).
-                    updatePages(pages.update(page.id) { if (it.source == page.source) it.copy(uri = cropped.uri, corners = cropped.corners) else it })
+                    updatePagesOf(owner) { list -> list.update(page.id) { if (it.source == page.source) it.copy(uri = cropped.uri, corners = cropped.corners) else it } }
                 }
             }
         }
@@ -286,26 +435,41 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
      * a new page (gallery photos only when clearly a photo of paper). The old photo's files go.
      */
     fun replacePage(id: Long, uri: String, fromGallery: Boolean) {
+        val owner = draftId ?: return
+        if (!fromGallery) return replaceWith(owner, id, uri, requireBackground = false)
+        val folder = draftStore.folder(owner)
+        viewModelScope.launch {
+            // A gallery photo is copied into the draft's folder first (see addGalleryImages).
+            val copy = withContext(Dispatchers.IO) { store.import(uri.toUri(), folder)?.let { store.uriFor(it).toString() } }
+            if (copy == null) message = R.string.photo_not_saved else replaceWith(owner, id, copy, requireBackground = true)
+        }
+    }
+
+    private fun replaceWith(owner: String, id: Long, uri: String, requireBackground: Boolean) {
+        if (owner != draftId) return
         val old = pages.find(id) ?: return
         updatePages(pages.replace(id, uri))
         store.delete(old.uri)
         store.delete(old.source)
         runOn(id) {
-            cropSlots.withPermit { processor.autoCrop(uri, requireBackground = fromGallery) }?.let { cropped ->
+            cropSlots.withPermit { processor.autoCrop(uri, requireBackground) }?.let { cropped ->
                 // Only if the page still shows this photo (not retaken again meanwhile).
-                updatePages(pages.update(id) { if (it.source == uri) it.copy(uri = cropped.uri, corners = cropped.corners) else it })
+                updatePagesOf(owner) { list -> list.update(id) { if (it.source == uri) it.copy(uri = cropped.uri, corners = cropped.corners) else it } }
             }
         }
     }
 
     /** Retake with Google's scanner: its page is already cropped; copy it into the app's folder. */
     fun replaceWithScanned(id: Long, scanned: Uri) {
+        val owner = draftId ?: return
+        val folder = draftStore.folder(owner)
         viewModelScope.launch {
-            val uri = withContext(Dispatchers.IO) { store.import(scanned)?.let { store.uriFor(it).toString() } }
+            val uri = withContext(Dispatchers.IO) { store.import(scanned, folder)?.let { store.uriFor(it).toString() } }
             if (uri == null) {
                 message = R.string.photo_not_saved
                 return@launch
             }
+            if (owner != draftId) return@launch
             val old = pages.find(id) ?: return@launch
             updatePages(pages.replace(id, uri))
             store.delete(old.uri)
@@ -315,12 +479,14 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
 
     /** Pages from Google's scanner, already cropped: copy them into the app's own folder. */
     fun addScannedPages(scanned: List<Uri>) {
+        val owner = ensureDraft()
+        val folder = draftStore.folder(owner)
         viewModelScope.launch {
             val uris = withContext(Dispatchers.IO) {
-                scanned.mapNotNull { store.import(it) }.map { store.uriFor(it).toString() }
+                scanned.mapNotNull { store.import(it, folder) }.map { store.uriFor(it).toString() }
             }
             if (uris.size < scanned.size) message = R.string.photo_not_saved
-            updatePages(pages.add(uris))
+            updatePagesOf(owner) { it.add(uris) }
         }
     }
 
@@ -335,12 +501,13 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
             return
         }
         if (corners == page.corners) return
+        val owner = draftId
         runOn(id) {
             val uri = processor.crop(page.source, corners)
             if (uri == null) {
                 message = R.string.crop_failed
             } else {
-                updatePages(pages.update(id) { it.copy(uri = uri, corners = corners) })
+                updatePagesOf(owner) { list -> list.update(id) { it.copy(uri = uri, corners = corners) } }
                 deleteCrop(page.uri, page.source)
             }
         }
@@ -377,10 +544,10 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         export = ExportState.Idle
     }
 
-    /** Done screen → Finish: the PDF is saved; free the photos and start fresh next time. */
+    /** Done screen → Finish: the PDF is saved; its folder and photos go, the next pages start fresh. */
     fun finish() {
         export = ExportState.Idle
-        discard()
+        closeDraft(delete = true)
     }
 
     fun updateSettings(new: AppSettings) {
@@ -390,7 +557,7 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         settingsStore.save(new)
         if (themeChanged) applyNightMode(new.theme)
         // A PDF already in progress keeps what the user chose for it; otherwise start from the new defaults.
-        if (pages.isEmpty()) options = new.defaults
+        if (draftId == null) optionsState = new.defaults
     }
 
     fun rotatePage(id: Long) = updatePages(pages.rotate(id))
@@ -405,6 +572,9 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
     }
 
     fun forgetRecent(uri: String) = storeRecents(recents.filterNot { it.uri == uri })
+
+    /** The folder a saved PDF is in (for "Remove from list"), or null if unknown. */
+    suspend fun pdfFolder(uri: String): String? = withContext(Dispatchers.IO) { exporter.folderOf(uri.toUri()) }
 
     /** Renames a saved PDF file (and its entry in Recent PDFs). */
     fun renameRecent(uri: String, input: String) {
@@ -439,17 +609,6 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         recentStore.save(list)
     }
 
-    /** Drops the PDF in progress: its pages, its Save options and its file name. */
-    fun discard() {
-        textJobs.values.forEach { it.cancel() }
-        textJobs.clear()
-        ocr.release()
-        options = settings.defaults
-        fileName = null
-        updatePages(PageList())
-        store.clearAll()
-    }
-
     /**
      * Tells Android the app's own light/dark choice. Android remembers it, so the startup screen
      * and window background (values / values-night) match the theme before Compose draws.
@@ -475,31 +634,22 @@ class AppViewModel(app: Application, private val saved: SavedStateHandle) : Andr
         ocr.release()
     }
 
-    /** Jobs running per page: a retake can start a second job before the first one ends. */
-    private val jobs = mutableMapOf<Long, Int>()
-
+    /** Runs [work] for page [id] of the open draft, with a spinner on the page while it runs. */
     private fun runOn(id: Long, work: suspend () -> Unit) {
-        jobs[id] = (jobs[id] ?: 0) + 1
-        processing = processing + id
+        val key = draftId to id
+        running = running + (key to (running[key] ?: 0) + 1)
         viewModelScope.launch {
             try {
                 work()
             } finally {
-                val left = (jobs[id] ?: 1) - 1
-                if (left > 0) {
-                    jobs[id] = left
-                } else {
-                    jobs.remove(id)
-                    processing = processing - id
-                }
+                val left = (running[key] ?: 1) - 1
+                running = if (left > 0) running + (key to left) else running - key
             }
         }
     }
 
     private companion object {
-        const val KEY_PAGES = "pages"
-        const val KEY_OPTIONS = "options"
-        const val KEY_FILE_NAME = "file_name"
+        const val KEY_DRAFT = "draft"
     }
 }
 

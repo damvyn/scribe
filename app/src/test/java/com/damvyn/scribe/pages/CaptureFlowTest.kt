@@ -46,17 +46,21 @@ class CaptureFlowTest {
     private val auth = "com.damvyn.scribe.files"
 
     @Test
-    fun ownedFileNameFromOwnUri() {
-        assertEquals("photo_1.jpg", ownedPageFileName("content://$auth/pages/photo_1.jpg", auth))
+    fun ownedPathFromOwnUri() {
+        assertEquals("drafts/d1_x/photo_1.jpg", ownedPagePath("content://$auth/drafts/d1_x/photo_1.jpg", auth))
     }
 
     @Test
     fun otherUrisAreNotOwned() {
-        assertNull(ownedPageFileName("content://media/picker/0/com.android.providers.media.photopicker/media/42", auth))
-        assertNull(ownedPageFileName("content://$auth/other/photo.jpg", auth))
-        assertNull(ownedPageFileName("content://$auth/pages/", auth))
-        assertNull(ownedPageFileName("content://$auth/pages/../secret", auth))
-        assertNull(ownedPageFileName("content://$auth/pages/..", auth))
+        assertNull(ownedPagePath("content://media/picker/0/com.android.providers.media.photopicker/media/42", auth))
+        assertNull(ownedPagePath("content://$auth/other/photo.jpg", auth))
+        assertNull(ownedPagePath("content://$auth/pages/photo.jpg", auth))
+        assertNull(ownedPagePath("content://$auth/drafts/", auth))
+        assertNull(ownedPagePath("content://$auth/drafts/d1/", auth))
+        assertNull(ownedPagePath("content://$auth/drafts/d1/../secret", auth))
+        assertNull(ownedPagePath("content://$auth/drafts/../photo.jpg", auth))
+        assertNull(ownedPagePath("content://$auth/drafts/d1/..", auth))
+        assertNull(ownedPagePath("content://$auth/drafts/d.1/photo.jpg", auth))
     }
 
     @Test

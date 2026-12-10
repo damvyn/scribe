@@ -44,7 +44,8 @@ class PageProcessor(context: Context, private val store: PageStore) {
             val photo = decode(source, maxSide = 4000) ?: return@withContext null
             val page = warp(photo, corners)
             photo.recycle()
-            val file = store.newPhotoFile(prefix = "crop")
+            // Next to its photo: the user may have switched to another folder meanwhile.
+            val file = store.newPhotoFile(prefix = "crop", nextTo = source)
             file.outputStream().use { page.compress(Bitmap.CompressFormat.JPEG, 90, it) }
             page.recycle()
             store.uriFor(file).toString()

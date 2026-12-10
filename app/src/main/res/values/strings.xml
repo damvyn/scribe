@@ -1,5 +1,18 @@
 <resources>
     <string name="app_name">Scribe</string>
+    <string name="drafts_header">In progress</string>
+    <string name="rename_folder_title">Rename folder</string>
+    <string name="delete_folder_title">Delete this folder?</string>
+    <plurals name="delete_folder_body">
+        <item quantity="one">%1$s and its %2$d page will be deleted. This can\'t be undone.</item>
+        <item quantity="other">%1$s and its %2$d pages will be deleted. This can\'t be undone.</item>
+    </plurals>
+    <string name="folder_deleted">Folder deleted</string>
+    <string name="folder_missing">This folder is gone</string>
+    <string name="remove_title">Remove from list?</string>
+    <string name="remove_body">%1$s stays in %2$s. Only its entry in this list is removed.</string>
+    <string name="remove_body_unknown">%1$s stays on your phone. Only its entry in this list is removed.</string>
+    <string name="remove">Remove</string>
     <string name="recent_pdfs">Recent PDFs</string>
     <string name="empty_title">Your PDFs will appear here</string>
     <string name="empty_body">Take photos or pick images from your gallery to make your first PDF.</string>
@@ -7,10 +20,6 @@
     <string name="open_gallery">Choose from gallery</string>
     <string name="need_one_page">Add at least one page to make a PDF</string>
     <string name="image_unavailable">Can\'t load image</string>
-    <string name="discard_title">Discard this PDF?</string>
-    <string name="discard_body">The pages you picked will be removed from this PDF. Your photos stay in the gallery.</string>
-    <string name="discard">Discard</string>
-    <string name="keep_editing">Keep editing</string>
     <string name="camera">Camera</string>
     <string name="gallery">Gallery</string>
     <string name="photo_not_saved">Photo not saved. Try again.</string>
